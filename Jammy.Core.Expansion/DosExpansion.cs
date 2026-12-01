@@ -1641,7 +1641,7 @@ namespace Jammy.Core.Expansion
 
 				case > DOSAction.ACTION_MAXIMUM_HANDLED and <= DOSAction.ACTION_MAXIMUM_KNOWN:
 				default:
-					logger.LogTrace($"{(DOSAction)pkt.dp_Type} UNHANDLED** {pkt.dp_Type:X8} {CPtr(pkt.dp_Type):X8}");
+					logger.LogTrace($"UNHANDLED** {pkt.dp_Type:X8} {CPtr(pkt.dp_Type):X8}");
 					return DosFail(regs, DOSError.ERROR_ACTION_NOT_KNOWN);
 			}
 		}
@@ -1682,6 +1682,7 @@ namespace Jammy.Core.Expansion
 			files.Clear();
 
 			dircache.Clear();
+			dirStore.Clear();
 			locks.Clear();
 
 			deviceIsDead = true;
