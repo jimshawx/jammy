@@ -665,7 +665,7 @@ namespace Jammy.Core.Expansion
 
 			myVolumeNodeBPTR = BPtr(volMem);
 
-			uint devNode = memory.UnsafeRead32(regs.A[4] + 28) << 2;
+			uint devNode = CPtr(memory.UnsafeRead32(regs.A[4] + 28));
 			memory.UnsafeWrite32(devNode + 8, regs.A[3]);
 
 			//insert the node at the head of the dos device list
@@ -733,11 +733,13 @@ namespace Jammy.Core.Expansion
 
 		private bool ProcessPacket(DosPacket pkt, Regs regs)
 		{ 
+			logger.LogTrace($"{(DOSAction)pkt.dp_Type}");
+
 			switch ((DOSAction)pkt.dp_Type)
 			{
 				case DOSAction.ACTION_INHIBIT:
 					{
-						logger.LogTrace($"ACTION_INHIBIT {pkt.dp_Arg1}");
+						logger.LogTrace($"INHIBIT {pkt.dp_Arg1}");
 						return DosTrue(regs);
 						
 						//if (pkt.dp_Arg1 == 0)//uninhibit
@@ -753,8 +755,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_DISK_INFO://aka ACTION_HANDLER_INFO
 					{
-						logger.LogTrace($"ACTION_DISK_INFO");
-						uint address = (uint)pkt.dp_Arg1 << 2;//InfoData
+						uint address = CPtr(pkt.dp_Arg1);//InfoData
 						/*
 						//the easy way
 						public class InfoData
@@ -800,9 +801,9 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_INFO:
 					{
-						logger.LogTrace($"ACTION_INFO {pkt.dp_Arg1:X8} {pkt.dp_Arg2 << 2:X8}");
+						logger.LogTrace($"{pkt.dp_Arg1:X8} {CPtr(pkt.dp_Arg2):X8}");
 
-						uint address = (uint)pkt.dp_Arg2 << 2;//InfoData
+						uint address = CPtr(pkt.dp_Arg2);//InfoData
 						memory.UnsafeWrite32(address, 0); address += 4;
 						memory.UnsafeWrite32(address, unitNo); address += 4;
 						memory.UnsafeWrite32(address, ID_VALIDATED); address += 4;
@@ -817,8 +818,6 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_LOCATE_OBJECT:
 					{
-						logger.LogTrace($"ACTION_LOCATE_OBJECT");
-
 						int mode = pkt.dp_Arg3;
 						if (mode == -2)
 							logger.LogTrace($"MODE SHARED_LOCK/ACCESS_READ");
@@ -900,7 +899,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_COPY_DIR:
 					{
-						logger.LogTrace($"ACTION_COPY_DIR (AKA COPY_LOCK)");
+						logger.LogTrace($"(AKA COPY_LOCK)");
 
 						var lok = new FileLock();
 						var parent = LockFromBPtr(regs, pkt.dp_Arg1, lok);
@@ -924,7 +923,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_EXAMINE_OBJECT:
 					{
-						logger.LogTrace($"ACTION_EXAMINE_OBJECT {pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
 						var lok = new FileLock();
 						string basePath = "";
@@ -962,7 +961,7 @@ namespace Jammy.Core.Expansion
 						var dirEntry = new MyDirCache.MyDirEntry { AmigaName = basePath, IsDirectory = dircache != null };
 						logger.LogTrace($"{dirEntry.AmigaName} {dirEntry.Size} {(dirEntry.IsDirectory ? 'D' : 'F')}");
 
-						uint fib = (uint)pkt.dp_Arg2 << 2;
+						uint fib = CPtr(pkt.dp_Arg2);
 						memory.UnsafeWrite32(fib + 4, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
 						memory.UnsafeWrite32(fib + 120, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
 
@@ -1004,9 +1003,9 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_EXAMINE_NEXT:
 					{
-						logger.LogTrace($"ACTION_EXAMINE_NEXT {pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						uint lockPtr = (uint)pkt.dp_Arg1 << 2;
+						uint lockPtr = CPtr(pkt.dp_Arg1);
 						var lok = new FileLock();
 						objectMapper.Deserialize(lockPtr, lok);
 
@@ -1022,7 +1021,7 @@ namespace Jammy.Core.Expansion
 
 							logger.LogTrace($"{dirEntry.AmigaName} {dirEntry.Size} {(dirEntry.IsDirectory ? 'D' : 'F')}");
 
-							uint fib = (uint)pkt.dp_Arg2 << 2;
+							uint fib = CPtr(pkt.dp_Arg2);
 							memory.UnsafeWrite32(fib + 4, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
 							memory.UnsafeWrite32(fib + 120, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
 							memory.UnsafeWrite32(fib + 124, dirEntry.IsDirectory ? 0 : dirEntry.Size);
@@ -1054,7 +1053,7 @@ namespace Jammy.Core.Expansion
 							return DosTrue(regs);
 						}
 
-						logger.LogTrace($"dir cache not found {(uint)pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"dir cache not found {CPtr(pkt.dp_Arg1):X8}");
 
 						//no more files
 						return DosFail(regs, DOSError.ERROR_NO_MORE_ENTRIES);
@@ -1062,9 +1061,9 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_FREE_LOCK:
 					{
-						logger.LogTrace($"ACTION_FREE_LOCK {pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						uint lockPtr = (uint)pkt.dp_Arg1 << 2;
+						uint lockPtr = CPtr(pkt.dp_Arg1);
 
 						if (locks.TryGetValue(lockPtr, out MyLockInfo @lock))
 						{
@@ -1084,7 +1083,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_PARENT:
 					{
-						logger.LogTrace($"ACTION_PARENT {pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
 						var lok = new FileLock();
 						var child = LockFromBPtr(regs, pkt.dp_Arg1, lok);
@@ -1118,9 +1117,7 @@ namespace Jammy.Core.Expansion
 				case DOSAction.ACTION_FINDOUTPUT:
 				case DOSAction.ACTION_FINDUPDATE:
 					{
-						if (pkt.dp_Type == (uint)DOSAction.ACTION_FINDINPUT) logger.LogTrace($"ACTION_FINDINPUT {pkt.dp_Arg2 << 2:X8}");
-						if (pkt.dp_Type == (uint)DOSAction.ACTION_FINDOUTPUT) logger.LogTrace($"ACTION_FINDOUTPUT {pkt.dp_Arg2 << 2:X8}");
-						if (pkt.dp_Type == (uint)DOSAction.ACTION_FINDUPDATE) logger.LogTrace($"ACTION_FINDUPDATE {pkt.dp_Arg2 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg2):X8}");
 
 						//Arg1 points to a FileHandle
 						//Arg2 is the lock
@@ -1176,7 +1173,7 @@ namespace Jammy.Core.Expansion
 								files.Add(id, fi);
 
 								//set fh_Pos/fh_End = -1
-								uint address = (uint)pkt.dp_Arg1 << 2;
+								uint address = CPtr(pkt.dp_Arg1);
 								memory.UnsafeWrite32(address + 16, 0xffffffff);
 								memory.UnsafeWrite32(address + 20, 0xffffffff);
 								memory.UnsafeWrite32(address + 36, id);
@@ -1197,7 +1194,7 @@ namespace Jammy.Core.Expansion
 						}
 						else if (pkt.dp_Type == (uint)DOSAction.ACTION_FINDOUTPUT)
 						{
-							logger.LogTrace($"NEW {pkt.dp_Arg1 << 2:X8}");
+							logger.LogTrace($"NEW {CPtr(pkt.dp_Arg1):X8}");
 							var fi = new MyFileInfo();
 
 							FileAccess access = FileAccess.ReadWrite;
@@ -1210,7 +1207,7 @@ namespace Jammy.Core.Expansion
 								files.Add(id, fi);
 
 								//set fh_Pos/fh_End = -1
-								uint address = (uint)pkt.dp_Arg1 << 2;
+								uint address = CPtr(pkt.dp_Arg1);
 								memory.UnsafeWrite32(address + 16, 0xffffffff);
 								memory.UnsafeWrite32(address + 20, 0xffffffff);
 								memory.UnsafeWrite32(address + 36, id);
@@ -1234,7 +1231,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_READ:
 					{
-						logger.LogTrace($"ACTION_READ {pkt.dp_Arg1} {pkt.dp_Arg2:X8} {pkt.dp_Arg3}");
+						logger.LogTrace($"{pkt.dp_Arg1} {pkt.dp_Arg2:X8} {pkt.dp_Arg3}");
 						if (!files.TryGetValue((uint)pkt.dp_Arg1, out var file))
 						{
 							logger.LogTrace("CAN'T FIND FILE");
@@ -1263,7 +1260,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_WRITE:
 					{
-						logger.LogTrace($"ACTION_WRITE {pkt.dp_Arg1} {pkt.dp_Arg2:X8} {pkt.dp_Arg3}");
+						logger.LogTrace($"{pkt.dp_Arg1} {pkt.dp_Arg2:X8} {pkt.dp_Arg3}");
 						if (!files.TryGetValue((uint)pkt.dp_Arg1, out var file))
 						{
 							logger.LogTrace("CAN'T FIND FILE");
@@ -1290,7 +1287,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_SEEK:
 					{
-						logger.LogTrace($"ACTION_SEEK {pkt.dp_Arg1} off:{pkt.dp_Arg2} mode:{pkt.dp_Arg3}");
+						logger.LogTrace($"{pkt.dp_Arg1} off:{pkt.dp_Arg2} mode:{pkt.dp_Arg3}");
 						if (!files.TryGetValue((uint)pkt.dp_Arg1, out var file))
 						{
 							logger.LogTrace("CAN'T FIND FILE");
@@ -1344,7 +1341,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_END:
 					{
-						logger.LogTrace($"ACTION_END {pkt.dp_Arg1}");
+						logger.LogTrace($"{pkt.dp_Arg1}");
 						if (!files.TryGetValue((uint)pkt.dp_Arg1, out var file))
 						{
 							logger.LogTrace("CAN'T FIND FILE");
@@ -1366,7 +1363,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_DELETE_OBJECT:
 					{
-						logger.LogTrace($"ACTION_DELETE_OBJECT {pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
 						string filename = string.Empty;
 
@@ -1426,7 +1423,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_CREATE_DIR:
 					{
-						logger.LogTrace($"ACTION_CREATE_DIR {pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
 						string filename = string.Empty;
 
@@ -1477,7 +1474,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_RENAME_OBJECT:
 					{
-						logger.LogTrace($"ACTION_RENAME_OBJECT {pkt.dp_Arg1 << 2:X8}");
+						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
 						string filename = string.Empty;
 						string dstFilename = string.Empty;
@@ -1527,7 +1524,6 @@ namespace Jammy.Core.Expansion
 					}
 
 				case DOSAction.ACTION_SAME_LOCK:
-					logger.LogTrace($"ACTION_SAME_LOCK");
 					var lock1 = LockFromBPtr(regs, pkt.dp_Arg1);
 					var lock2 = LockFromBPtr(regs, pkt.dp_Arg2);
 					if (lock1 == null || lock2 == null)
@@ -1541,17 +1537,13 @@ namespace Jammy.Core.Expansion
 					return DosTrue(regs);
 
 				case DOSAction.ACTION_SET_PROTECT:
-					logger.LogTrace($"ACTION_SET_PROTECT");
 					return DosTrue(regs);
 
 				case DOSAction.ACTION_SET_COMMENT:
-					logger.LogTrace($"ACTION_SET_COMMENT");
 					return DosTrue(regs);
 
 				case DOSAction.ACTION_SET_DATE:
 					{ 
-						logger.LogTrace($"ACTION_SET_DATE");
-
 						string filename = string.Empty;
 
 						var lok = new FileLock();
@@ -1605,26 +1597,9 @@ namespace Jammy.Core.Expansion
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 						}
 					}
-				case DOSAction.ACTION_FLUSH:
-					logger.LogTrace($"ACTION_FLUSH");
-					return DosTrue(regs);
-
-				case DOSAction.ACTION_MORE_CACHE:
-					logger.LogTrace($"ACTION_MORE_CACHE");
-					return DosTrue(regs);
-
-				case DOSAction.ACTION_IS_FILESYSTEM:
-					logger.LogTrace($"ACTION_IS_FILESYSTEM");
-					return DosTrue(regs);
-
-				case DOSAction.ACTION_DIE:
-					logger.LogTrace($"ACTION_DIE");
-					Cleanup();
-					return DosTrue(regs);
 
 				case DOSAction.ACTION_RENAME_DISK:
 					{ 
-					logger.LogTrace($"ACTION_RENAME_DISK");
 					string name = ReadDOSString(CPtr(pkt.dp_Arg1));
 					if (name.Length > 30)
 						return DosFail(regs, DOSError.ERROR_INVALID_COMPONENT_NAME);
@@ -1645,23 +1620,29 @@ namespace Jammy.Core.Expansion
 					return DosTrue(regs);
 					}
 
+				case DOSAction.ACTION_FLUSH:
+				case DOSAction.ACTION_MORE_CACHE:
+				case DOSAction.ACTION_IS_FILESYSTEM:
 				case DOSAction.ACTION_NIL:
-					logger.LogTrace("ACTION_NIL");
 					return DosTrue(regs);
 
-				case > DOSAction.ACTION_MAXIMUM_HANDLED and <= DOSAction.ACTION_MAXIMUM_KNOWN:
-					logger.LogTrace($"{(DOSAction)pkt.dp_Type} UNHANDLED** {pkt.dp_Type:X8} {pkt.dp_Type << 2:X8}");
-					return DosFail(regs, DOSError.ERROR_ACTION_NOT_KNOWN);
+				case DOSAction.ACTION_DIE:
+					Cleanup();
+					return DosTrue(regs);
 
-				default:
-
-					logger.LogTrace($"ACTION_IGNORED** {pkt.dp_Type} {pkt.dp_Type:X8} {pkt.dp_Type << 2:X8}");
+				case > DOSAction.ACTION_MAXIMUM_KNOWN:
+					logger.LogTrace($"ACTION_IGNORED** {pkt.dp_Type} {pkt.dp_Type:X8} {CPtr(pkt.dp_Type):X8}");
 
 					//possible mapping for first message
 					//var f = new FileSysStartupMsg();
 					//objectMapper.Deserialize(regs.A[4], f);
 
 					return false;
+
+				case > DOSAction.ACTION_MAXIMUM_HANDLED and <= DOSAction.ACTION_MAXIMUM_KNOWN:
+				default:
+					logger.LogTrace($"{(DOSAction)pkt.dp_Type} UNHANDLED** {pkt.dp_Type:X8} {CPtr(pkt.dp_Type):X8}");
+					return DosFail(regs, DOSError.ERROR_ACTION_NOT_KNOWN);
 			}
 		}
 
@@ -1769,12 +1750,12 @@ namespace Jammy.Core.Expansion
 				return null;
 			}
 
-			objectMapper.Deserialize((uint)arg << 2, @lock);
+			objectMapper.Deserialize(CPtr(arg), @lock);
 
 			if (locks.TryGetValue((uint)@lock.fl_Key, out var parent))
 				return parent;
 
-			logger.LogTrace($"Lock not found {(uint)arg << 2:X8} {@lock.fl_Key:X8}");
+			logger.LogTrace($"Lock not found {CPtr(arg):X8} {@lock.fl_Key:X8}");
 			return null;
 		}
 
