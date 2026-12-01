@@ -138,6 +138,8 @@ namespace Jammy.Core.Expansion
 		private class MyFileInfo
 		{
 			public Stream stream;
+			public string amigaPath;
+			public string hostPath;
 		}
 
 		private string UnwindExtraSlashes(string searchPath)
@@ -515,6 +517,8 @@ namespace Jammy.Core.Expansion
 
 		private const uint DOSTRUE = 0xffffffff;
 		private const int DOSFAIL = 0;
+
+		private const uint SHARED_LOCK = 0xFFFFFFFE;//-2
 
 		private enum DOSError : uint
 		{ 
@@ -985,16 +989,8 @@ namespace Jammy.Core.Expansion
 						memory.UnsafeWrite32(fib + 136, (uint)minutes);
 						memory.UnsafeWrite32(fib + 140, (uint)ticks);
 
-						uint s = fib + 8;
-						string name = dirEntry.AmigaName;
-						int j = name.LastIndexOf(':');
-						if (j != -1) name = name.Substring(j + 1);
-						j = name.LastIndexOf('/');
-						if (j != -1) name = name.Substring(j + 1);
-						memory.UnsafeWrite8(s++, (byte)Math.Min(107, name.Length));
-						for (int i = 0; i < Math.Min(107, name.Length); i++)
-							memory.UnsafeWrite8(s++, (byte)name[i]);
-						memory.UnsafeWrite8(s++, 0);
+						string name = AmigaGetFileName(dirEntry.AmigaName);
+						WriteDOSString(fib + 8, name, 107);
 
 						memory.UnsafeWrite8(fib + 144, 0);//no comment
 
@@ -1037,16 +1033,8 @@ namespace Jammy.Core.Expansion
 							memory.UnsafeWrite32(fib + 136, (uint)minutes);
 							memory.UnsafeWrite32(fib + 140, (uint)ticks);
 
-							uint s = fib + 8;
-							string name = dirEntry.AmigaName;
-							int j = name.LastIndexOf(':');
-							if (j != -1) name = name.Substring(j + 1);
-							j = name.LastIndexOf('/');
-							if (j != -1) name = name.Substring(j + 1);
-							memory.UnsafeWrite8(s++, (byte)Math.Min(107, name.Length));
-							for (int i = 0; i < Math.Min(107, name.Length); i++)
-								memory.UnsafeWrite8(s++, (byte)name[i]);
-							memory.UnsafeWrite8(s++, 0);
+							string name = AmigaGetFileName(dirEntry.AmigaName);
+							WriteDOSString(fib + 8, name, 107);
 
 							memory.UnsafeWrite8(fib + 144, 0);//no comment
 
@@ -1123,7 +1111,7 @@ namespace Jammy.Core.Expansion
 						//Arg2 is the lock
 						//Arg3 is the filename
 
-						string basePath = "";
+						string amigaPath = "";
 
 						{ 
 						var parent = LockFromBPtr(regs, pkt.dp_Arg2);
@@ -1134,7 +1122,7 @@ namespace Jammy.Core.Expansion
 						else
 						{ 
 							logger.LogTrace($"PATH \"{parent.FullPath}\" {parent.LockKey:X8}");
-							basePath = parent.FullPath;
+							amigaPath = parent.FullPath;
 						}
 						}
 
@@ -1147,18 +1135,20 @@ namespace Jammy.Core.Expansion
 
 						string pathName = ReadDOSString(bstrAddr);
 						logger.LogTrace($"ACTION_FINDINPUT {pathName}");
-						basePath = AmigaPathCombine(basePath, pathName);
-						if (basePath == null)
+						amigaPath = AmigaPathCombine(amigaPath, pathName);
+						if (amigaPath == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
-						basePath = MakeHostPath(basePath);
-						if (basePath == null) return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
+						string hostPath = MakeHostPath(amigaPath);
+						if (hostPath == null) return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
-						if (Path.Exists(basePath))
+						if (Path.Exists(hostPath))
 						{
 							logger.LogTrace("FOUND");
 
 							var fi = new MyFileInfo();
+							fi.amigaPath = amigaPath;
+							fi.hostPath = hostPath;
 
 							FileAccess access = FileAccess.Read;
 							FileMode mode = FileMode.Open;
@@ -1168,7 +1158,7 @@ namespace Jammy.Core.Expansion
 
 							try
 							{
-								fi.stream = File.Open(basePath, mode, access, FileShare.Read);
+								fi.stream = File.Open(hostPath, mode, access, FileShare.Read);
 								uint id = UniqueFileId();
 								files.Add(id, fi);
 
@@ -1196,13 +1186,15 @@ namespace Jammy.Core.Expansion
 						{
 							logger.LogTrace($"NEW {CPtr(pkt.dp_Arg1):X8}");
 							var fi = new MyFileInfo();
+							fi.amigaPath = amigaPath;
+							fi.hostPath = hostPath;
 
 							FileAccess access = FileAccess.ReadWrite;
 							FileMode mode = FileMode.Create;
 
 							try
 							{ 
-								fi.stream = File.Open(basePath, mode, access, FileShare.Read);
+								fi.stream = File.Open(hostPath, mode, access, FileShare.Read);
 								uint id = UniqueFileId();
 								files.Add(id, fi);
 
@@ -1527,13 +1519,9 @@ namespace Jammy.Core.Expansion
 					var lock1 = LockFromBPtr(regs, pkt.dp_Arg1);
 					var lock2 = LockFromBPtr(regs, pkt.dp_Arg2);
 					if (lock1 == null || lock2 == null)
-					{
-						return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
-					}
+						return DosFail(regs, DOSError.ERROR_INVALID_LOCK);
 					if (lock1.FullPath.ToUpper() != lock2.FullPath.ToUpper())
-					{
-						return DosFail(regs, 0);//todo: what error should this be?
-					}
+						return DosFail(regs, 0);
 					return DosTrue(regs);
 
 				case DOSAction.ACTION_SET_PROTECT:
@@ -1618,6 +1606,31 @@ namespace Jammy.Core.Expansion
 					volumeName = name;
 
 					return DosTrue(regs);
+					}
+
+				case DOSAction.ACTION_PARENT_FH:
+					{
+					if (!files.TryGetValue((uint)pkt.dp_Arg1, out var parent))
+						return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
+
+					string parentPath = AmigaParentPath(parent.amigaPath);
+					if (parentPath == null)
+						return DosFail(regs, 0);//already at root
+
+					//create a new lock, parent path place
+					uint mem = AllocMem(20, 0x10001);
+					memory.UnsafeWrite32(mem, 0);
+					memory.UnsafeWrite32(mem + 4, mem);
+					memory.UnsafeWrite32(mem + 8, SHARED_LOCK);
+					memory.UnsafeWrite32(mem + 12, regs.A[3]);
+					memory.UnsafeWrite32(mem + 16, myVolumeNodeBPTR);
+
+					AddLock(new MyLockInfo { FullPath = parentPath, Size = 0, LockKey = mem });
+
+					logger.LogTrace($"LOCK '{parentPath}'");
+					memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
+					memory.UnsafeWrite32(regs.A[4] + 16, 0);
+					return true;
 					}
 
 				case DOSAction.ACTION_FLUSH:
@@ -1720,10 +1733,7 @@ namespace Jammy.Core.Expansion
 		private string AmigaParentPath(string path)
 		{
 			if (path.EndsWith(':'))
-			{
-				//logger.LogTrace("PARENT OF ROOT");
 				return null;
-			}
 
 			int i;
 			i = path.LastIndexOf('/');
@@ -1737,6 +1747,15 @@ namespace Jammy.Core.Expansion
 			return null;
 		}
 
+		private string AmigaGetFileName(string path)
+		{
+			int j = path.LastIndexOf('/');
+			if (j != -1) path = path.Substring(j + 1);
+			j = path.LastIndexOf(':');
+			if (j != -1) path = path.Substring(j + 1);
+			return path;
+		}
+
 		private MyLockInfo LockFromBPtr(Regs regs, int arg)
 		{
 			var @lock = new FileLock();
@@ -1747,7 +1766,7 @@ namespace Jammy.Core.Expansion
 		{
 			if (arg == 0)
 			{
-				logger.LogTrace("Lock 0");
+				logger.LogTrace("LOCK 0");
 				return null;
 			}
 
@@ -1756,7 +1775,7 @@ namespace Jammy.Core.Expansion
 			if (locks.TryGetValue((uint)@lock.fl_Key, out var parent))
 				return parent;
 
-			logger.LogTrace($"Lock not found {CPtr(arg):X8} {@lock.fl_Key:X8}");
+			logger.LogTrace($"LOCK NOT FOUND {CPtr(arg):X8} {@lock.fl_Key:X8}");
 			return null;
 		}
 
@@ -1848,10 +1867,11 @@ namespace Jammy.Core.Expansion
 			return sb.ToString();
 		}
 
-		private void WriteDOSString(uint address, string str)
+		private void WriteDOSString(uint address, string str, int maxLength = 253)
 		{
-			memory.UnsafeWrite8(address++, (byte)str.Length);
-			for (int i = 0; i < str.Length; i++)
+			int length = Math.Min(str.Length, maxLength);
+			memory.UnsafeWrite8(address++, (byte)length);
+			for (int i = 0; i < length; i++)
 				memory.UnsafeWrite8(address++, (byte)str[i]);
 			memory.UnsafeWrite8(address++,0);
 		}
