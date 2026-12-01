@@ -137,6 +137,7 @@ namespace Jammy.Core.Expansion
 
 		private class MyFileInfo
 		{
+			public uint id;
 			public Stream stream;
 			public string amigaPath;
 			public string hostPath;
@@ -850,8 +851,6 @@ namespace Jammy.Core.Expansion
 							logger.LogTrace($"LOCATE '{parentPath}' '{pathName}'");
 						}
 
-						string searchPath = null;
-
 						//SPECIAL CASE PATH NAMES '/' means go up one directory from parentPath
 						//SPECIAL CASE PATH NAMES '//' means go up two directories from parentPath (etc)
 						//SPECIAL CASE PATH NAMES ':' means relative to root directory
@@ -873,11 +872,11 @@ namespace Jammy.Core.Expansion
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 						}
 
-						searchPath = AmigaPathCombine(parentPath, pathName);
-						if (searchPath == null)
+						string amigaPath = AmigaPathCombine(parentPath, pathName);
+						if (amigaPath == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
-						string hostPath = MakeHostPath(searchPath);
+						string hostPath = MakeHostPath(amigaPath);
 						if (hostPath == null) return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
 						if (Path.Exists(hostPath))
@@ -889,7 +888,7 @@ namespace Jammy.Core.Expansion
 							memory.UnsafeWrite32(mem + 12, regs.A[3]);
 							memory.UnsafeWrite32(mem + 16, myVolumeNodeBPTR);
 
-							AddLock(new MyLockInfo { FullPath = searchPath, Size = 0, LockKey = mem });
+							AddLock(new MyLockInfo { FullPath = amigaPath, Size = 0, LockKey = mem });
 
 							memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
 							memory.UnsafeWrite32(regs.A[4] + 16, 0);
@@ -905,8 +904,7 @@ namespace Jammy.Core.Expansion
 					{
 						logger.LogTrace($"(AKA COPY_LOCK)");
 
-						var lok = new FileLock();
-						var parent = LockFromBPtr(regs, pkt.dp_Arg1, lok);
+						var parent = LockFromBPtr(regs, pkt.dp_Arg1, out var lok);
 						if (parent == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
@@ -929,14 +927,12 @@ namespace Jammy.Core.Expansion
 					{
 						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						var lok = new FileLock();
-						string basePath = "";
-						var parent = LockFromBPtr(regs, pkt.dp_Arg1, lok);
+						var parent = LockFromBPtr(regs, pkt.dp_Arg1, out var lok);
 						if (parent == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
 						logger.LogTrace($"PATH \"{parent.FullPath}\" {parent.LockKey:X8}");
-						basePath = parent.FullPath;
+						string basePath = parent.FullPath;
 						logger.LogTrace($"PATH {basePath}");
 
 						if (basePath == "")
@@ -1001,9 +997,9 @@ namespace Jammy.Core.Expansion
 					{
 						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						uint lockPtr = CPtr(pkt.dp_Arg1);
-						var lok = new FileLock();
-						objectMapper.Deserialize(lockPtr, lok);
+						var parent = LockFromBPtr(regs, pkt.dp_Arg1, out var lok);
+						if (parent == null)
+							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
 						if (dircache.TryGetValue(pkt.dp_Arg1, out var dircach2))
 						{
@@ -1041,7 +1037,7 @@ namespace Jammy.Core.Expansion
 							return DosTrue(regs);
 						}
 
-						logger.LogTrace($"dir cache not found {CPtr(pkt.dp_Arg1):X8}");
+						logger.LogTrace($"DIR CACHE NOT FOUND {CPtr(pkt.dp_Arg1):X8}");
 
 						//no more files
 						return DosFail(regs, DOSError.ERROR_NO_MORE_ENTRIES);
@@ -1058,7 +1054,7 @@ namespace Jammy.Core.Expansion
 							logger.LogTrace($"FREE LOCK {@lock} {@lock.FullPath}");
 							if (@lock.Freed) logger.LogTrace($"DOUBLE FREE LOCK {@lock}");
 							locks.Remove(lockPtr);
-							//WalkLocks();
+							WalkLocks();
 						}
 						else
 						{
@@ -1073,8 +1069,7 @@ namespace Jammy.Core.Expansion
 					{
 						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						var lok = new FileLock();
-						var child = LockFromBPtr(regs, pkt.dp_Arg1, lok);
+						var child = LockFromBPtr(regs, pkt.dp_Arg1, out var lok);
 						if (child == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
@@ -1159,14 +1154,14 @@ namespace Jammy.Core.Expansion
 							try
 							{
 								fi.stream = File.Open(hostPath, mode, access, FileShare.Read);
-								uint id = UniqueFileId();
-								files.Add(id, fi);
+								fi.id = UniqueFileId();
+								AddFile(fi);
 
 								//set fh_Pos/fh_End = -1
 								uint address = CPtr(pkt.dp_Arg1);
 								memory.UnsafeWrite32(address + 16, 0xffffffff);
 								memory.UnsafeWrite32(address + 20, 0xffffffff);
-								memory.UnsafeWrite32(address + 36, id);
+								memory.UnsafeWrite32(address + 36, fi.id);
 
 								return DosTrue(regs);
 							}
@@ -1195,14 +1190,14 @@ namespace Jammy.Core.Expansion
 							try
 							{ 
 								fi.stream = File.Open(hostPath, mode, access, FileShare.Read);
-								uint id = UniqueFileId();
-								files.Add(id, fi);
+								fi.id = UniqueFileId();
+								AddFile(fi);
 
 								//set fh_Pos/fh_End = -1
 								uint address = CPtr(pkt.dp_Arg1);
 								memory.UnsafeWrite32(address + 16, 0xffffffff);
 								memory.UnsafeWrite32(address + 20, 0xffffffff);
-								memory.UnsafeWrite32(address + 36, id);
+								memory.UnsafeWrite32(address + 36, fi.id);
 
 								return DosTrue(regs);
 							}
@@ -1344,6 +1339,7 @@ namespace Jammy.Core.Expansion
 							file.stream.Close();
 							file.stream.Dispose();
 							files.Remove((uint)pkt.dp_Arg1);
+							WalkFiles();
 						}
 						catch (Exception ex)
 						{
@@ -1357,15 +1353,13 @@ namespace Jammy.Core.Expansion
 					{
 						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						string filename = string.Empty;
-
 						var parent = LockFromBPtr(regs, pkt.dp_Arg1);
 						if (parent == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
 						logger.LogTrace($"DELETE {parent.FullPath}");
 
-						filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg2)));
+						string filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg2)));
 						if (filename == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
@@ -1417,16 +1411,13 @@ namespace Jammy.Core.Expansion
 					{
 						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						string filename = string.Empty;
-
-						var lok = new FileLock();
-						var parent = LockFromBPtr(regs, pkt.dp_Arg1, lok);
+						var parent = LockFromBPtr(regs, pkt.dp_Arg1, out var lok);
 						if (parent == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
 						logger.LogTrace($"CREATE DIR {parent.FullPath}");
 
-						filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg2)));
+						string filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg2)));
 						if (filename == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
@@ -1468,13 +1459,11 @@ namespace Jammy.Core.Expansion
 					{
 						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
 
-						string filename = string.Empty;
-						string dstFilename = string.Empty;
 						var parent = LockFromBPtr(regs, pkt.dp_Arg1);
 						if (parent == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
-						filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg2)));
+						string filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg2)));
 						if (filename == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
@@ -1482,7 +1471,7 @@ namespace Jammy.Core.Expansion
 						if (parentTo == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
-						dstFilename = AmigaPathCombine(parentTo.FullPath, ReadDOSString(CPtr(pkt.dp_Arg4)));
+						string dstFilename = AmigaPathCombine(parentTo.FullPath, ReadDOSString(CPtr(pkt.dp_Arg4)));
 						if (dstFilename == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
@@ -1499,9 +1488,7 @@ namespace Jammy.Core.Expansion
 							else if (Directory.Exists(from))
 								Directory.Move(from, to);
 							else
-							{
 								return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
-							}
 							return DosTrue(regs);
 						}
 						catch (UnauthorizedAccessException)
@@ -1520,7 +1507,7 @@ namespace Jammy.Core.Expansion
 					var lock2 = LockFromBPtr(regs, pkt.dp_Arg2);
 					if (lock1 == null || lock2 == null)
 						return DosFail(regs, DOSError.ERROR_INVALID_LOCK);
-					if (lock1.FullPath.ToUpper() != lock2.FullPath.ToUpper())
+					if (AmigaPathsDiffer(lock1.FullPath, lock2.FullPath))
 						return DosFail(regs, 0);
 					return DosTrue(regs);
 
@@ -1532,14 +1519,11 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_SET_DATE:
 					{ 
-						string filename = string.Empty;
-
-						var lok = new FileLock();
-						var parent = LockFromBPtr(regs, pkt.dp_Arg2, lok);
+						var parent = LockFromBPtr(regs, pkt.dp_Arg2, out var lok);
 						if (parent == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
-						filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg3)));
+						string filename = AmigaPathCombine(parent.FullPath, ReadDOSString(CPtr(pkt.dp_Arg3)));
 						if (filename == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
@@ -1756,14 +1740,23 @@ namespace Jammy.Core.Expansion
 			return path;
 		}
 
-		private MyLockInfo LockFromBPtr(Regs regs, int arg)
+		private bool AmigaPathsDiffer(string path1, string path2)
 		{
-			var @lock = new FileLock();
-			return LockFromBPtr(regs, arg, @lock);
+			int j = path1.LastIndexOf(':');
+			if (j != -1) path1 = path1.Substring(j + 1);
+			j = path2.LastIndexOf(':');
+			if (j != -1) path2 = path2.Substring(j + 1);
+			return !string.Equals(path1, path2, StringComparison.OrdinalIgnoreCase);
 		}
 
-		private MyLockInfo LockFromBPtr(Regs regs, int arg, FileLock @lock)
+		private MyLockInfo LockFromBPtr(Regs regs, int arg)
 		{
+			return LockFromBPtr(regs, arg, out _);
+		}
+
+		private MyLockInfo LockFromBPtr(Regs regs, int arg, out FileLock @lock)
+		{
+			@lock = new FileLock();
 			if (arg == 0)
 			{
 				logger.LogTrace("LOCK 0");
@@ -1783,6 +1776,7 @@ namespace Jammy.Core.Expansion
 		{
 			locks.Add(info.LockKey, info);
 			WalkLocks();
+			WalkFiles();
 		}
 
 		private void WalkLocks()
@@ -1790,6 +1784,19 @@ namespace Jammy.Core.Expansion
 			logger.LogTrace($"WALK LOCKS {locks.Count}");
 			foreach (var @lock in locks)
 				logger.LogTrace($"{@lock.Key:X8} {@lock.Value}");
+		}
+
+		private void AddFile(MyFileInfo info)
+		{
+			files.Add(info.id, info);
+			WalkFiles();
+		}
+
+		private void WalkFiles()
+		{
+			logger.LogTrace($"WALK FILES {files.Count}");
+			foreach (var file in files)
+				logger.LogTrace($"{file.Key:X8} {file.Value.amigaPath} {file.Value.hostPath}");
 		}
 
 		private uint uniqueFileId = 1;
