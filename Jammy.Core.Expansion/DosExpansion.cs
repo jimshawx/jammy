@@ -862,8 +862,6 @@ namespace Jammy.Core.Expansion
 						if (pathName.Contains(':'))
 						{
 							logger.LogTrace("FULLY QUALIFIED PATH");
-							int j = pathName.LastIndexOf(':');
-							pathName = pathName.Substring(j);
 							parentPath = string.Empty;
 						}
 
@@ -985,7 +983,7 @@ namespace Jammy.Core.Expansion
 							logger.LogTrace($"FREE LOCK {@lock} {@lock.FullPath}");
 							if (@lock.Freed) logger.LogTrace($"DOUBLE FREE LOCK {@lock}");
 							locks.Remove(lockPtr);
-							WalkLocks();
+							DumpLocks();
 						}
 						else
 						{
@@ -1257,7 +1255,7 @@ namespace Jammy.Core.Expansion
 							file.stream.Close();
 							file.stream.Dispose();
 							files.Remove((uint)pkt.dp_Arg1);
-							WalkFiles();
+							DumpFiles();
 						}
 						catch (Exception ex)
 						{
@@ -1508,10 +1506,6 @@ namespace Jammy.Core.Expansion
 					if (parentPath == null)
 						return DosFail(regs, 0);//already at root
 
-					int j = parentPath.LastIndexOf(':');
-					if (j != -1)
-						parentPath = parentPath.Substring(j);
-
 					return CreateLock(regs, SHARED_LOCK, parentPath);
 					}
 
@@ -1605,11 +1599,17 @@ namespace Jammy.Core.Expansion
 				}
 			}
 
-			if (root == string.Empty) return fragment;
-			if (root.EndsWith(':'))
-				return root + fragment;
-			if (fragment == string.Empty) return root;
-			return root + '/' + fragment;
+			string rv;
+			if (root == string.Empty) rv = fragment;
+			else if (root.EndsWith(':')) rv = root + fragment;
+			else if (fragment == string.Empty) rv = root;
+			else rv = root + '/' + fragment;
+
+			//normalise all results by removing the volume name, if present
+			int j = rv.LastIndexOf(':');
+			if (j != -1) rv = rv.Substring(j);
+
+			return rv;
 		}
 
 		private string AmigaParentPath(string path)
@@ -1690,27 +1690,27 @@ namespace Jammy.Core.Expansion
 		private void AddLock(MyLockInfo info)
 		{
 			locks.Add(info.LockKey, info);
-			WalkLocks();
-			WalkFiles();
+			DumpLocks();
+			DumpFiles();
 		}
 
-		private void WalkLocks()
+		private void DumpLocks()
 		{
-			logger.LogTrace($"WALK LOCKS {locks.Count}");
-			foreach (var @lock in locks)
-				logger.LogTrace($"{@lock.Key:X8} {@lock.Value}");
+			logger.LogTrace($"LOCKS {locks.Count}");
+			foreach (var @lock in locks.OrderBy(x=>x.Key))
+				logger.LogTrace($"{@lock.Value}");
 		}
 
 		private void AddFile(MyFileInfo info)
 		{
 			files.Add(info.id, info);
-			WalkFiles();
+			DumpFiles();
 		}
 
-		private void WalkFiles()
+		private void DumpFiles()
 		{
-			logger.LogTrace($"WALK FILES {files.Count}");
-			foreach (var file in files)
+			logger.LogTrace($"FILES {files.Count}");
+			foreach (var file in files.OrderBy(x=>x.Key))
 				logger.LogTrace($"{file.Key:X8} {file.Value.amigaPath} {file.Value.hostPath}");
 		}
 
