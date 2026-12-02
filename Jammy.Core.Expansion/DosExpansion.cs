@@ -125,13 +125,12 @@ namespace Jammy.Core.Expansion
 		private class MyLockInfo
 		{
 			public string FullPath { get; set; }
-			public uint Size { get; set; }
 			public uint LockKey { get; set; }
 			public bool Freed { get; set; }
 
 			public override string ToString()
 			{
-				return $"{LockKey:X8} {Size:X8} {FullPath} {(Freed ? "FREE" : "")}";
+				return $"{LockKey:X8} {FullPath} {(Freed ? "FREE" : "")}";
 			}
 		}
 
@@ -519,7 +518,7 @@ namespace Jammy.Core.Expansion
 		private const uint DOSTRUE = 0xffffffff;
 		private const int DOSFAIL = 0;
 
-		private const uint SHARED_LOCK = 0xFFFFFFFE;//-2
+		private const int SHARED_LOCK = -2;
 
 		private enum DOSError : uint
 		{ 
@@ -885,20 +884,7 @@ namespace Jammy.Core.Expansion
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
 						if (Path.Exists(hostPath))
-						{
-							uint mem = AllocMem(20, 0x10001);
-							memory.UnsafeWrite32(mem, 0);
-							memory.UnsafeWrite32(mem + 4, mem);
-							memory.UnsafeWrite32(mem + 8, (uint)mode);
-							memory.UnsafeWrite32(mem + 12, regs.A[3]);
-							memory.UnsafeWrite32(mem + 16, myVolumeNodeBPTR);
-
-							AddLock(new MyLockInfo { FullPath = amigaPath, Size = 0, LockKey = mem });
-
-							memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
-							memory.UnsafeWrite32(regs.A[4] + 16, 0);
-							return true;
-						}
+							return CreateLock(regs, mode, amigaPath);
 
 						logger.LogTrace($"PATH DOES NOT EXIST {hostPath}");
 
@@ -913,19 +899,7 @@ namespace Jammy.Core.Expansion
 						if (parent == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
-						//create a new lock, same place
-						uint mem = AllocMem(20, 0x10001);
-						memory.UnsafeWrite32(mem, 0);
-						memory.UnsafeWrite32(mem + 4, mem);
-						memory.UnsafeWrite32(mem + 8, (uint)lok.fl_Access);
-						memory.UnsafeWrite32(mem + 12, lok.fl_Task.Address);
-						memory.UnsafeWrite32(mem + 16, lok.fl_Volume);
-
-						AddLock(new MyLockInfo { FullPath = parent.FullPath, Size = parent.Size, LockKey = mem });
-
-						memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
-						memory.UnsafeWrite32(regs.A[4] + 16, 0);
-						return true;
+						return CreateLock(regs, lok.fl_Access, parent.FullPath);
 					}
 
 				case DOSAction.ACTION_EXAMINE_OBJECT:
@@ -1082,20 +1056,7 @@ namespace Jammy.Core.Expansion
 
 						string parentPath = AmigaParentPath(child.FullPath);
 						if (parentPath != null)
-						{ 
-							uint mem = AllocMem(20, 0x10001);
-							memory.UnsafeWrite32(mem, 0);
-							memory.UnsafeWrite32(mem + 4, mem);
-							memory.UnsafeWrite32(mem + 8, (uint)lok.fl_Access);
-							memory.UnsafeWrite32(mem + 12, lok.fl_Task.Address);
-							memory.UnsafeWrite32(mem + 16, lok.fl_Volume);
-
-							AddLock(new MyLockInfo { FullPath = parentPath, Size = 0, LockKey = mem });
-
-							memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
-							memory.UnsafeWrite32(regs.A[4] + 16, 0);
-							return true;
-						}
+							return CreateLock(regs, lok.fl_Access, parentPath);
 
 						logger.LogTrace($"ROOT {child.FullPath}");
 						return DosFail(regs, 0);//zero lock at root of file system
@@ -1436,18 +1397,7 @@ namespace Jammy.Core.Expansion
 
 							Directory.CreateDirectory(hostPath);
 
-							uint mem = AllocMem(20, 0x10001);
-							memory.UnsafeWrite32(mem, 0);
-							memory.UnsafeWrite32(mem + 4, mem);//(uint)lok.fl_Key);
-							memory.UnsafeWrite32(mem + 8, (uint)lok.fl_Access);
-							memory.UnsafeWrite32(mem + 12, lok.fl_Task.Address);
-							memory.UnsafeWrite32(mem + 16, lok.fl_Volume);
-
-							AddLock(new MyLockInfo { FullPath = filename, Size = 0, LockKey = mem });
-
-							memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
-							memory.UnsafeWrite32(regs.A[4] + 16, 0);
-							return true;							
+							return CreateLock(regs, lok.fl_Access, filename);
 						}
 						catch (UnauthorizedAccessException)
 						{
@@ -1610,20 +1560,7 @@ namespace Jammy.Core.Expansion
 					if (j != -1)
 						parentPath = parentPath.Substring(j);
 
-					//create a new lock, parent path place
-					uint mem = AllocMem(20, 0x10001);
-					memory.UnsafeWrite32(mem, 0);
-					memory.UnsafeWrite32(mem + 4, mem);
-					memory.UnsafeWrite32(mem + 8, SHARED_LOCK);
-					memory.UnsafeWrite32(mem + 12, regs.A[3]);
-					memory.UnsafeWrite32(mem + 16, myVolumeNodeBPTR);
-
-					AddLock(new MyLockInfo { FullPath = parentPath, Size = 0, LockKey = mem });
-
-					logger.LogTrace($"LOCK '{parentPath}'");
-					memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
-					memory.UnsafeWrite32(regs.A[4] + 16, 0);
-					return true;
+					return CreateLock(regs, SHARED_LOCK, parentPath);
 					}
 
 				case DOSAction.ACTION_FLUSH:
@@ -1757,6 +1694,23 @@ namespace Jammy.Core.Expansion
 			if (j != -1) path2 = path2.Substring(j + 1);
 			return !string.Equals(path1, path2, StringComparison.OrdinalIgnoreCase);
 		}
+
+		private bool CreateLock(Regs regs, int mode, string amigaPath)
+		{
+			uint mem = AllocMem(20, 0x10001);
+			memory.UnsafeWrite32(mem, 0);
+			memory.UnsafeWrite32(mem + 4, mem);
+			memory.UnsafeWrite32(mem + 8, (uint)mode);
+			memory.UnsafeWrite32(mem + 12, regs.A[3]);
+			memory.UnsafeWrite32(mem + 16, myVolumeNodeBPTR);
+
+			AddLock(new MyLockInfo { FullPath = amigaPath, LockKey = mem });
+
+			memory.UnsafeWrite32(regs.A[4] + 12, BPtr(mem));
+			memory.UnsafeWrite32(regs.A[4] + 16, 0);
+			return true;
+		}
+
 
 		private MyLockInfo LockFromBPtr(Regs regs, int arg)
 		{
