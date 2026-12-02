@@ -9,8 +9,10 @@ using Jammy.Extensions.Extensions;
 using Jammy.Interface;
 using Microsoft.Extensions.Logging;
 using System.Buffers.Binary;
+using System.Formats.Tar;
 using System.Security.Cryptography;
 using System.Text;
+using System.Xml.Linq;
 using DateTime = System.DateTime;
 
 /*
@@ -941,35 +943,7 @@ namespace Jammy.Core.Expansion
 						logger.LogTrace($"{dirEntry.AmigaName} {dirEntry.Size} {(dirEntry.IsDirectory ? 'D' : 'F')}");
 
 						uint fib = CPtr(pkt.dp_Arg2);
-						memory.UnsafeWrite32(fib + 4, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
-						memory.UnsafeWrite32(fib + 120, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
-
-						if (parent.FullPath.EndsWith(':'))
-						{
-							logger.LogTrace("IS ROOT");
-							memory.UnsafeWrite32(fib + 4, ST_ROOT);
-							memory.UnsafeWrite32(fib + 120, ST_ROOT);
-						}
-
-						memory.UnsafeWrite32(fib + 124, dirEntry.IsDirectory ? 0 : dirEntry.Size);
-						memory.UnsafeWrite32(fib + 128, dirEntry.IsDirectory ? 0 : (dirEntry.Size + 511) / 512);
-
-						memory.UnsafeWrite32(fib, (uint)lok.fl_Key);
-						memory.UnsafeWrite32(fib + 116, 0);//rwed
-
-						int days, minutes, ticks;
-						DateTimeToAmiga(dirEntry.Stamp, out days, out minutes, out ticks);
-
-						memory.UnsafeWrite32(fib + 132, (uint)days);
-						memory.UnsafeWrite32(fib + 136, (uint)minutes);
-						memory.UnsafeWrite32(fib + 140, (uint)ticks);
-
-						string name = AmigaGetFileName(dirEntry.AmigaName);
-						WriteDOSString(fib + 8, name, 107);
-
-						memory.UnsafeWrite8(fib + 144, 0);//no comment
-
-						return DosTrue(regs);
+						return WriteFIB(fib, regs, dirEntry, lok);
 					}
 
 				case DOSAction.ACTION_EXAMINE_NEXT:
@@ -993,27 +967,7 @@ namespace Jammy.Core.Expansion
 							logger.LogTrace($"{dirEntry.AmigaName} {dirEntry.Size} {(dirEntry.IsDirectory ? 'D' : 'F')}");
 
 							uint fib = CPtr(pkt.dp_Arg2);
-							memory.UnsafeWrite32(fib + 4, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
-							memory.UnsafeWrite32(fib + 120, (uint)(dirEntry.IsDirectory ? ST_USERDIR : ST_FILE));
-							memory.UnsafeWrite32(fib + 124, dirEntry.IsDirectory ? 0 : dirEntry.Size);
-							memory.UnsafeWrite32(fib + 128, dirEntry.IsDirectory ? 0 : (dirEntry.Size+511)/512);
-
-							memory.UnsafeWrite32(fib, (uint)lok.fl_Key);
-							memory.UnsafeWrite32(fib + 116, 0);//rwed
-
-							int days, minutes, ticks;
-							DateTimeToAmiga(dirEntry.Stamp, out days, out minutes, out ticks);
-
-							memory.UnsafeWrite32(fib + 132, (uint)days); 
-							memory.UnsafeWrite32(fib + 136, (uint)minutes);
-							memory.UnsafeWrite32(fib + 140, (uint)ticks);
-
-							string name = AmigaGetFileName(dirEntry.AmigaName);
-							WriteDOSString(fib + 8, name, 107);
-
-							memory.UnsafeWrite8(fib + 144, 0);//no comment
-
-							return DosTrue(regs);
+							return WriteFIB(fib, regs, dirEntry, lok);
 						}
 
 						logger.LogTrace($"DIR CACHE NOT FOUND {CPtr(pkt.dp_Arg1):X8}");
@@ -1024,8 +978,6 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_FREE_LOCK:
 					{
-						logger.LogTrace($"{CPtr(pkt.dp_Arg1):X8}");
-
 						uint lockPtr = CPtr(pkt.dp_Arg1);
 
 						if (locks.TryGetValue(lockPtr, out MyLockInfo @lock))
@@ -1760,6 +1712,31 @@ namespace Jammy.Core.Expansion
 			logger.LogTrace($"WALK FILES {files.Count}");
 			foreach (var file in files)
 				logger.LogTrace($"{file.Key:X8} {file.Value.amigaPath} {file.Value.hostPath}");
+		}
+
+		private bool WriteFIB(uint fib, Regs regs, MyDirCache.MyDirEntry dirEntry, FileLock lok)
+		{ 
+			memory.UnsafeWrite32(fib + 4, (uint) (dirEntry.IsDirectory? ST_USERDIR : ST_FILE));
+			memory.UnsafeWrite32(fib + 120, (uint) (dirEntry.IsDirectory? ST_USERDIR : ST_FILE));
+			memory.UnsafeWrite32(fib + 124, dirEntry.IsDirectory? 0 : dirEntry.Size);
+			memory.UnsafeWrite32(fib + 128, dirEntry.IsDirectory? 0 : (dirEntry.Size+511)/512);
+
+			memory.UnsafeWrite32(fib, (uint) lok.fl_Key);
+			memory.UnsafeWrite32(fib + 116, 0);//rwed
+
+			int days, minutes, ticks;
+			DateTimeToAmiga(dirEntry.Stamp, out days, out minutes, out ticks);
+
+			memory.UnsafeWrite32(fib + 132, (uint) days);
+			memory.UnsafeWrite32(fib + 136, (uint) minutes);
+			memory.UnsafeWrite32(fib + 140, (uint) ticks);
+
+			string name = AmigaGetFileName(dirEntry.AmigaName);
+			WriteDOSString(fib + 8, name, 107);
+
+			memory.UnsafeWrite8(fib + 144, 0);//no comment
+
+			return DosTrue(regs);
 		}
 
 		private uint uniqueFileId = 1;
