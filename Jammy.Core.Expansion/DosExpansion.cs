@@ -738,7 +738,9 @@ namespace Jammy.Core.Expansion
 
 		private bool ProcessPacket(DosPacket pkt, Regs regs)
 		{ 
-			logger.LogTrace($"{(DOSAction)pkt.dp_Type}");
+			//don't log the heartbeat pings
+			if ((DOSAction)pkt.dp_Type != DOSAction.ACTION_INFO)
+				logger.LogTrace($"{(DOSAction)pkt.dp_Type}");
 
 			switch ((DOSAction)pkt.dp_Type)
 			{
@@ -806,7 +808,7 @@ namespace Jammy.Core.Expansion
 
 				case DOSAction.ACTION_INFO:
 					{
-						logger.LogTrace($"{pkt.dp_Arg1:X8} {CPtr(pkt.dp_Arg2):X8}");
+						//logger.LogTrace($"{pkt.dp_Arg1:X8} {CPtr(pkt.dp_Arg2):X8}");
 
 						uint address = CPtr(pkt.dp_Arg2);//InfoData
 						memory.UnsafeWrite32(address, 0); address += 4;
@@ -855,29 +857,32 @@ namespace Jammy.Core.Expansion
 						//SPECIAL CASE PATH NAMES '//' means go up two directories from parentPath (etc)
 						//SPECIAL CASE PATH NAMES ':' means relative to root directory
 
-						if (pathName.StartsWith(':') || pathName.ToUpper().StartsWith($"{volumeName}:"))
-						{ 
-							logger.LogTrace("ROOT RELATIVE");
+						//is the path name fully qualified? if so, ignore the parent path
+						if (pathName.Contains(':'))
+						{
+							logger.LogTrace("FULLY QUALIFIED PATH");
+							int j = pathName.LastIndexOf(':');
+							pathName = pathName.Substring(j);
 							parentPath = string.Empty;
-						}
-
-						while (pathName.StartsWith('/') && parentPath != null)
-						{
-							parentPath = AmigaParentPath(parentPath);
-							pathName = pathName.Substring(1);
-						}
-						if (parentPath == null)
-						{
-							logger.LogTrace("NOT FOUND PARENT");
-							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 						}
 
 						string amigaPath = AmigaPathCombine(parentPath, pathName);
 						if (amigaPath == null)
 							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
+						//need to hand-normalise the path, so we can store it in the lock
+						//in the CLI you can easily get to
+						//cd 1/2/3/4
+						//cd ///2/3//
+						//and expect to arrive in directory 1/2
+						amigaPath = UnwindExtraSlashes(amigaPath);
+						if (amigaPath == null)
+							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
+						amigaPath = amigaPath.TrimEnd('/');
+
 						string hostPath = MakeHostPath(amigaPath);
-						if (hostPath == null) return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
+						if (hostPath == null)
+							return DosFail(regs, DOSError.ERROR_OBJECT_NOT_FOUND);
 
 						if (Path.Exists(hostPath))
 						{
@@ -1600,6 +1605,10 @@ namespace Jammy.Core.Expansion
 					string parentPath = AmigaParentPath(parent.amigaPath);
 					if (parentPath == null)
 						return DosFail(regs, 0);//already at root
+
+					int j = parentPath.LastIndexOf(':');
+					if (j != -1)
+						parentPath = parentPath.Substring(j);
 
 					//create a new lock, parent path place
 					uint mem = AllocMem(20, 0x10001);
