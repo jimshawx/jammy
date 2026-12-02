@@ -1923,6 +1923,8 @@ namespace Jammy.Core.Expansion
 			tick = (int)(((span.Seconds * 1000L) + span.Milliseconds) / 20L);
 		}
 
+		private readonly Dictionary<string, Assembly> asmCache = new Dictionary<string, Assembly>();
+
 		//assuming this is extremely unsafe (interrupts, locks etc), but here we go
 		//we're inside a call to the expansion ROM from dos.library, so it can't be that bad
 		private uint CallExec(int lvo, string parms)
@@ -1936,7 +1938,12 @@ namespace Jammy.Core.Expansion
 				$@"
 					jmp {lvo}(a6)
 				";
-			var r = assembler.Assemble(asm);
+
+			if (!asmCache.TryGetValue(asm, out Assembly r))
+			{
+				r = assembler.Assemble(asm);
+				asmCache.Add(asm, r);
+			}
 
 			//logger.LogTrace($"EXEC {lvo}");
 			//2f3c 0000 0000
