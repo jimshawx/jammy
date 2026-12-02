@@ -862,6 +862,8 @@ namespace Jammy.Core.Expansion
 						if (pathName.Contains(':'))
 						{
 							logger.LogTrace("FULLY QUALIFIED PATH");
+							int j = pathName.LastIndexOf(':');
+							pathName = pathName.Substring(j);
 							parentPath = string.Empty;
 						}
 
@@ -1506,6 +1508,10 @@ namespace Jammy.Core.Expansion
 					if (parentPath == null)
 						return DosFail(regs, 0);//already at root
 
+					int j = parentPath.LastIndexOf(':');
+					if (j != -1)
+						parentPath = parentPath.Substring(j);
+
 					return CreateLock(regs, SHARED_LOCK, parentPath);
 					}
 
@@ -1604,11 +1610,6 @@ namespace Jammy.Core.Expansion
 			else if (root.EndsWith(':')) rv = root + fragment;
 			else if (fragment == string.Empty) rv = root;
 			else rv = root + '/' + fragment;
-
-			//normalise all results by removing the volume name, if present
-			int j = rv.LastIndexOf(':');
-			if (j != -1) rv = rv.Substring(j);
-
 			return rv;
 		}
 
