@@ -1389,7 +1389,7 @@ end loop
 
 			case ChipRegs.DIWSTRT: diwstrt = value; diwhigh = 0; UpdateDIWSTRT(); break;
 			case ChipRegs.DIWSTOP: diwstop = value; diwhigh = 0; UpdateDIWSTOP(); break;
-			case ChipRegs.DIWHIGH: diwhigh = value; UpdateDIWHIGH(); break;
+			case ChipRegs.DIWHIGH: if (settings.ChipSet != ChipSet.AGA) break; diwhigh = value; UpdateDIWHIGH(); break;
 
 			case ChipRegs.FMODE: if (settings.ChipSet == ChipSet.AGA) fmode = value; UpdateFMODE(); break;
 

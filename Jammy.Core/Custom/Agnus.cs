@@ -782,7 +782,7 @@ public class Agnus : IAgnus
 
 			case ChipRegs.DIWSTRT: diwstrt = value; diwhigh = 0; UpdateDIWSTRT(); break;
 			case ChipRegs.DIWSTOP: diwstop = value; diwhigh = 0; UpdateDIWSTOP(); break;
-			case ChipRegs.DIWHIGH: diwhigh = value; UpdateDIWHIGH(); break;
+			case ChipRegs.DIWHIGH: if (settings.ChipSet != ChipSet.AGA) break; diwhigh = value; UpdateDIWHIGH(); break;
 
 			case ChipRegs.DDFSTRT:
 				ddfstrt = (ushort)(value & (settings.ChipSet == ChipSet.OCS ? 0xfc : 0xfe));
