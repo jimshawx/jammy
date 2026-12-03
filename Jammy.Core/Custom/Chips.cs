@@ -651,6 +651,12 @@ namespace Jammy.Core.Custom
 					Write(0, ChipRegs.INTREQ, (ushort)(value | 0x8000), Size.Word);
 				else if (pair.Key == "ADKCONR")
 					Write(0, ChipRegs.ADKCON, (ushort)(value | 0x8000), Size.Word);
+				else if (pair.Key == "DIWHIGH")
+				{   //already restored the side-effects of writing DIWHIGH, so if it's 0 it's unlikely to do anything
+					//only restore it on AGA, else it corrupts the DIWSTRT/DIWSTOP values on ECS/OCS
+					if (settings.ChipSet == ChipSet.AGA && value != 0)
+						Write(0, ChipRegs.DIWHIGH, value, Size.Word);
+				}
 				else
 					Write(0, deets[pair.Key].Address, value, Size.Word);
 			}

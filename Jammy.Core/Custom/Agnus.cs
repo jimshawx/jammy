@@ -984,7 +984,8 @@ public class Agnus : IAgnus
 
 	public void Save(JArray obj)
 	{
-		PersistenceManager.ToJObject(this, "agnus");
+		var jo = PersistenceManager.ToJObject(this, "agnus");
+		obj.Add(jo);
 	}
 
 	public void Load(JObject obj)
