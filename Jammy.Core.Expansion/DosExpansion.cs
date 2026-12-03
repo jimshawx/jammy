@@ -177,7 +177,7 @@ namespace Jammy.Core.Expansion
 			if (OperatingSystem.IsWindows())
 			{
 				//these characters are invalid in paths on Windows
-				char[] badChars = { '\\', '*', '?', '"', '<', '>', '|', ':' };
+				char[] badChars = { '\\', '*', '?', '"', '<', '>', '|' };
 				foreach (var c in badChars)
 				{
 					if (amigaPath.Contains(c))
@@ -862,8 +862,6 @@ namespace Jammy.Core.Expansion
 						if (pathName.Contains(':'))
 						{
 							logger.LogTrace("FULLY QUALIFIED PATH");
-							int j = pathName.LastIndexOf(':');
-							pathName = pathName.Substring(j);
 							parentPath = string.Empty;
 						}
 
@@ -1508,10 +1506,6 @@ namespace Jammy.Core.Expansion
 					if (parentPath == null)
 						return DosFail(regs, 0);//already at root
 
-					int j = parentPath.LastIndexOf(':');
-					if (j != -1)
-						parentPath = parentPath.Substring(j);
-
 					return CreateLock(regs, SHARED_LOCK, parentPath);
 					}
 
@@ -1610,6 +1604,11 @@ namespace Jammy.Core.Expansion
 			else if (root.EndsWith(':')) rv = root + fragment;
 			else if (fragment == string.Empty) rv = root;
 			else rv = root + '/' + fragment;
+
+			int i = rv.LastIndexOf(':');
+			if (i != -1)
+				rv = rv.Substring(i);
+
 			return rv;
 		}
 
