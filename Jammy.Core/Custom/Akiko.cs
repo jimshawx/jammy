@@ -157,7 +157,7 @@ using System.Text;
 
 namespace Jammy.Core.Custom
 {
-	public class Akiko : MemoryMappedDevice, IAkiko//, IDebugKeys
+	public sealed class Akiko : MemoryMappedDevice, IAkiko//, IDebugKeys
 	{
 		[Flags]
 		private enum INTREQ : uint

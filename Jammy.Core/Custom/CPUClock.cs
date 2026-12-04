@@ -11,7 +11,7 @@ namespace Jammy.Core.Custom;
 	Copyright 2020-2024 James Shaw. All Rights Reserved.
 */
 
-public class CPUClock : ICPUClock
+public sealed class CPUClock : ICPUClock
 {
 	private readonly IChipsetClock clock;
 	private readonly ILogger<CPUClock> logger;

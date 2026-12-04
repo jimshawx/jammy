@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jammy.Core.IO.Linux
 {
-	public class Keyboard : IKeyboard
+	public sealed class Keyboard : IKeyboard
 	{
 		private readonly ILogger logger;
 		private ICIAAOdd cia;

@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Jammy.Core.Custom.Audio
 {
-	public class NullAudio : IAudio
+	public sealed class NullAudio : IAudio
 	{
 		public uint DebugChipsetRead(uint address, Size size)
 		{

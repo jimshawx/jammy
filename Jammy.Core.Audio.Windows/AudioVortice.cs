@@ -13,7 +13,7 @@ using Vortice.XAudio2;
 
 namespace Jammy.Core.Audio.Windows
 {
-	public class AudioVortice : Custom.Audio.Audio, IAudio
+	public sealed class AudioVortice : Custom.Audio.Audio, IAudio
 	{
 		public AudioVortice(IChipsetClock clock, IChipRAM memory, IInterrupt interrupt, IDMA dma,
 			IOptions<EmulationSettings> settings, ILogger<AudioVortice> logger) :

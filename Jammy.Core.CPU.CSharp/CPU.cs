@@ -16,7 +16,7 @@ using System.Linq;
 
 namespace Jammy.Core.CPU.CSharp
 {
-	public class CPU : ICPU, ICSharpCPU, IStatePersister
+	public sealed class CPU : ICPU, ICSharpCPU, IStatePersister
 	{
 #pragma warning disable IDE1006 // Naming Styles
 

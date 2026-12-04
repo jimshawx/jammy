@@ -12,7 +12,7 @@ using System.Threading;
 
 namespace Jammy.Core.Audio.Linux
 {
-	public class AudioPulse : Custom.Audio.Audio, IAudio
+	public sealed class AudioPulse : Custom.Audio.Audio, IAudio
 	{
 		public AudioPulse(IChipsetClock clock, IChipRAM memory, IInterrupt interrupt, IDMA dma,
 			IOptions<EmulationSettings> settings, ILogger<AudioPulse> logger) :

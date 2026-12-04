@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jammy.Core.IO.Windows
 {
-	public class Mouse : IMouse
+	public sealed class Mouse : IMouse
 	{
 		private readonly IEmulationWindow emulationWindow;
 		private readonly IInputOutput inputOutput;

@@ -16,7 +16,7 @@ using System.Runtime.InteropServices;
 
 namespace Jammy.Core.CPU.Moira
 {
-	public class MoiraCPU : ICPU, IMoiraCPU, IStatePersister
+	public sealed class MoiraCPU : ICPU, IMoiraCPU, IStatePersister
 	{
 		private readonly IInterrupt interrupt;
 		private readonly IMemoryMapper memoryMapper;

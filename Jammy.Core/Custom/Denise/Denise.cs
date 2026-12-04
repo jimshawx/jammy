@@ -19,7 +19,7 @@ using System.Runtime.Intrinsics.X86;
 
 namespace Jammy.Core.Custom.Denise;
 
-public class Denise : IDenise
+public sealed class Denise : IDenise
 {
 	private readonly EmulationSettings settings;
 	private readonly IChipsetClock clock;

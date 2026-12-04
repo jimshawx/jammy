@@ -11,7 +11,7 @@ using System;
 
 namespace Jammy.Core.IO.Linux
 {
-	public class Mouse : IMouse
+	public sealed class Mouse : IMouse
 	{
 		private readonly IEmulationWindow emulationWindow;
 		private readonly IInputOutput inputOutput;

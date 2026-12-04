@@ -9,7 +9,7 @@ namespace Jammy.Core.Custom;
 	Copyright 2020-2024 James Shaw. All Rights Reserved.
 */
 
-public class PSUClock : IPSUClock
+public sealed class PSUClock : IPSUClock
 {
 	private readonly IChipsetClock clock;
 	private readonly ILogger<PSUClock> logger;

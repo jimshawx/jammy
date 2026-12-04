@@ -17,7 +17,7 @@ using System.Linq;
 
 namespace Jammy.Core.Custom.CIA
 {
-	public class CIABEven : CIA, ICIABEven
+	public sealed class CIABEven : CIA, ICIABEven
 	{
 		private readonly IDiskDrives diskDrives;
 

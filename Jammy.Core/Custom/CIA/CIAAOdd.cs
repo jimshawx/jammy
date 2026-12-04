@@ -16,7 +16,7 @@ using System.Linq;
 
 namespace Jammy.Core.Custom.CIA
 {
-	public class CIAAOdd : CIA, ICIAAOdd
+	public sealed class CIAAOdd : CIA, ICIAAOdd
 	{
 		private readonly IDiskDrives diskDrives;
 		private readonly IMouse mouse;

@@ -12,7 +12,7 @@ namespace Jammy.Core.Custom;
 	Copyright 2020-2024 James Shaw. All Rights Reserved.
 */
 
-public class ChipsetClock : IChipsetClock
+public sealed class ChipsetClock : IChipsetClock
 {
 	private readonly EmulationSettings settings;
 	private readonly ILogger logger;

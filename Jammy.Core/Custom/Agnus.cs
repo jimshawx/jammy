@@ -55,7 +55,7 @@ using System.Collections.Generic;
 
 namespace Jammy.Core.Custom;
 
-public class Agnus : IAgnus
+public sealed class Agnus : IAgnus
 {
 	private readonly IChipsetClock clock;
 	private readonly IDMA dma;

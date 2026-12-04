@@ -15,7 +15,7 @@ using System.Text;
 
 namespace Jammy.Core.Debug;
 
-public class ChipsetDebugger : IChipsetDebugger, IDebugKeys
+public sealed class ChipsetDebugger : IChipsetDebugger, IDebugKeys
 {
 	private readonly IChipsetClock clock;
 	private IDebugChipsetRead chipRegs;

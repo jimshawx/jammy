@@ -42,7 +42,7 @@ namespace Jammy.Core.Floppy
 		MASK = DSKCHANGE|DSKPROT|DSKTRACK0|DSKRDY
 	}
 
-	public class DiskDrives : IDiskDrives, IDebugKeys
+	public sealed class DiskDrives : IDiskDrives, IDebugKeys
 	{
 		//300rpm = 5Hz = 0.2s = @7.09MHz, that's 1_418_000
 		private const int INDEX_INTERRUPT_RATE = 1_418_759/2;//cpu tick rate / 200 (/ 2 because this is called per chipset clock tick)

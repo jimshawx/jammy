@@ -16,7 +16,7 @@ using System.Text;
 
 namespace Jammy.Core.Custom
 {
-	public class Copper : ICopper
+	public sealed class Copper : ICopper
 	{
 		private readonly IChipsetClock clock;
 		private IDMA dma;

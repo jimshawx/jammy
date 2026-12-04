@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jammy.Core.Custom.IO
 {
-	public class Serial : ISerial
+	public sealed class Serial : ISerial
 	{
 		private readonly IInterrupt interrupt;
 		private readonly ISerialConsole serialConsole;

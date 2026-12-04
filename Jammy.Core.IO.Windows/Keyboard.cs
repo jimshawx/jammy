@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jammy.Core.IO.Windows
 {
-	public class Keyboard : IKeyboard
+	public sealed class Keyboard : IKeyboard
 	{
 		[DllImport("user32.dll")]
 		private static extern short GetAsyncKeyState(int key);

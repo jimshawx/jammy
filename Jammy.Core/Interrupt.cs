@@ -11,7 +11,7 @@ using System.Numerics;
 
 namespace Jammy.Core
 {
-	public class Interrupt : IInterrupt
+	public sealed class Interrupt : IInterrupt
 	{
 		private IChips custom;
 		private ICPU cpu;

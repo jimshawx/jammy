@@ -11,7 +11,7 @@ using System.Linq;
 
 namespace Jammy.Core.CPU.Musashi.CSharp
 {
-	public class CPUWrapperMusashi : ICPU, IMusashiCSharpCPU, IStatePersister
+	public sealed class CPUWrapperMusashi : ICPU, IMusashiCSharpCPU, IStatePersister
 	{
 		private readonly IInterrupt interrupt;
 		private readonly IMemoryMapper memoryMapper;

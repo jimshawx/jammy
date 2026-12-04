@@ -662,7 +662,7 @@ namespace Jammy.Core.Custom
 		}
 	}
 
-	public class ContendedChips : Chips, IMemoryMappedDevice
+	public sealed class ContendedChips : Chips, IMemoryMappedDevice
 	{
 		public ContendedChips(IInterrupt interrupt, IDiskDrives diskDrives, IMouse mouse, ISerial serial, 
 			IOptions<EmulationSettings> settings, ILogger<Chips> logger) : base(interrupt, diskDrives, mouse, serial, settings, logger)
@@ -711,7 +711,7 @@ namespace Jammy.Core.Custom
 
 	public interface IPipelineDelay : IEmulate, ICustomWrite, IStatePersister { }
 
-	public class PipelineDelay : IPipelineDelay
+	public sealed class PipelineDelay : IPipelineDelay
 	{
 		private struct DelayedWriteItem
 		{

@@ -31,7 +31,7 @@ namespace Jammy.Core.CPU.Musashi
 		M68K_CPU_TYPE_SCC68070
 	};
 
-	public class MusashiCPU : MusashiCPUInternal
+	public sealed class MusashiCPU : MusashiCPUInternal
 	{	
 		public MusashiCPU(IInterrupt interrupt, IMemoryMapper memoryMapper, IBreakpointCollection breakpoints, ITracer tracer, IOptions<EmulationSettings> settings, ILogger<MusashiCPU> logger) :
 			base(MusashiCPUType.M68K_CPU_TYPE_68000, interrupt, memoryMapper, breakpoints, tracer, settings, logger)
@@ -39,7 +39,7 @@ namespace Jammy.Core.CPU.Musashi
 		}
 	}
 
-	public class Musashi68EC020CPU : MusashiCPUInternal
+	public sealed class Musashi68EC020CPU : MusashiCPUInternal
 	{
 		public Musashi68EC020CPU(IInterrupt interrupt, IMemoryMapper memoryMapper, IBreakpointCollection breakpoints, ITracer tracer, IOptions<EmulationSettings> settings, ILogger<MusashiCPU> logger) :
 			base(MusashiCPUType.M68K_CPU_TYPE_68EC020, interrupt, memoryMapper, breakpoints, tracer, settings, logger)
@@ -47,7 +47,7 @@ namespace Jammy.Core.CPU.Musashi
 		}
 	}
 
-	public class Musashi68030CPU : MusashiCPUInternal
+	public sealed class Musashi68030CPU : MusashiCPUInternal
 	{
 		public Musashi68030CPU(IInterrupt interrupt, IMemoryMapper memoryMapper, IBreakpointCollection breakpoints, ITracer tracer, IOptions<EmulationSettings> settings, ILogger<MusashiCPU> logger) :
 			base(MusashiCPUType.M68K_CPU_TYPE_68030, interrupt, memoryMapper, breakpoints, tracer, settings, logger)
@@ -55,7 +55,7 @@ namespace Jammy.Core.CPU.Musashi
 		}
 	}
 
-	public class Musashi68040CPU : MusashiCPUInternal
+	public sealed class Musashi68040CPU : MusashiCPUInternal
 	{
 		public Musashi68040CPU(IInterrupt interrupt, IMemoryMapper memoryMapper, IBreakpointCollection breakpoints, ITracer tracer, IOptions<EmulationSettings> settings, ILogger<MusashiCPU> logger) :
 			base(MusashiCPUType.M68K_CPU_TYPE_68040, interrupt, memoryMapper, breakpoints, tracer, settings, logger)

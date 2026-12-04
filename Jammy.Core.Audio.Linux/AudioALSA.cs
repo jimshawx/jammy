@@ -1,6 +1,5 @@
 ﻿using Jammy.Core.Interface.Interfaces;
 using Jammy.Core.Types;
-using Jammy.Core.Types.Types;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
@@ -12,7 +11,7 @@ using System.Runtime.InteropServices;
 
 namespace Jammy.Core.Audio.Linux
 {
-	public class AudioALSA : Custom.Audio.Audio, IAudio
+	public sealed class AudioALSA : Custom.Audio.Audio, IAudio
 	{
 		private const int SND_PCM_STREAM_PLAYBACK = 0;
 		private const int SND_PCM_ACCESS_RW_INTERLEAVED = 3;

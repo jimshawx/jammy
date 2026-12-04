@@ -16,7 +16,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Jammy.Core.Custom
 {
-	public class Blitter : IBlitter
+	public sealed class Blitter : IBlitter
 	{
 		private readonly IInterrupt interrupt;
 		private readonly IChipRAM chipRam;
