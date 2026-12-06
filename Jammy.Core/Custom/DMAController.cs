@@ -218,13 +218,16 @@ public class DMAController : IDMA
 			}
 			else
 			{
-				blitHogCount++;
-				if (blitHogCount <= 3)
+				if (IsWaitingForDMA(DMASource.CPU))
+					blitHogCount++;//if the cpu is waiting, increment the hog count
+				else
+					blitHogCount = 0;//cpu not waiting, reset the hog count
+
+				if (blitHogCount < 3)//if the hog count is < 3, blitter has the bus
 				{
 					slotTaken = act;
 					goto executeDMA;
 				}
-				blitHogCount = 0;//blitter yields to CPU after 3 slots
 			}
 		}
 
@@ -273,6 +276,7 @@ public class DMAController : IDMA
 	public void ExecuteCPUDMASlot()
 	{
 		ExecuteDMATransfer(activities[(int)DMASource.CPU]);
+		blitHogCount = 0;//cpu got the bus, reset the hog count
 	}
 
 	public bool IsCPUDMARequestAWrite()
@@ -287,6 +291,8 @@ public class DMAController : IDMA
 
 	public void ClearWaitingForDMA(DMASource source)
 	{
+		if (activities[(int)source].Type != DMAActivityType.None)
+			logger.LogTrace($"DMA {source} still waiting!");
 		activities[(int)source].Type = DMAActivityType.None;
 	}
 
@@ -447,7 +453,7 @@ public class DMAController : IDMA
 		activity.Priority = priority;
 		activity.Size = size;
 		activity.ChipReg = chipReg;
-		activity.InsAddr = address;
+		activity.InsAddr = 0;
 	}
 
 	//used when chipset itself wants to write to chip memory
@@ -459,10 +465,11 @@ public class DMAController : IDMA
 		activity.Priority = priority;
 		activity.Value = value;
 		activity.Size = size;
+		activity.InsAddr = 0;
 	}
 
 	//used when the CPU wants to read from chip memory or chip register
-	public void ReadCPU(CPUTarget target, uint address, Size size)
+	public void ReadCPU(uint insaddr, CPUTarget target, uint address, Size size)
 	{
 		var activity = activities[(int)DMASource.CPU];
 		activity.Type = DMAActivityType.ReadCPU;
@@ -470,6 +477,7 @@ public class DMAController : IDMA
 		activity.Size = size;
 		activity.Target = target;
 		activity.Priority = DMA.DMAEN;
+		activity.InsAddr = insaddr;
 	}
 
 	//used when the CPU wants to write to chip memory or chip register

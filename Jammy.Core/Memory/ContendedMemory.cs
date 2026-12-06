@@ -30,14 +30,14 @@ namespace Jammy.Core.Memory
 			if (size == Size.Long)
 			{
 				contendedReads++;
-				dma.ReadCPU(target, address, Size.Word);
+				dma.ReadCPU(insaddr, target, address, Size.Word);
 				v = dma.ChipsetSync() << 16;
 				size = Size.Word;
 				address += 2;
 			}
 
 			contendedReads++;
-			dma.ReadCPU(target, address, size);
+			dma.ReadCPU(insaddr, target, address, size);
 			v |= dma.ChipsetSync();
 
 			return v;

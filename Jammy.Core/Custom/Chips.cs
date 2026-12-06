@@ -679,14 +679,14 @@ namespace Jammy.Core.Custom
 			if (size == Size.Long)
 			{
 				//contendedReads++;
-				dma.ReadCPU(CPUTarget.ChipReg, address, Size.Word);
+				dma.ReadCPU(insaddr, CPUTarget.ChipReg, address, Size.Word);
 				v = dma.ChipsetSync() << 16;
 				size = Size.Word;
 				address += 2;
 			}
 
 			contendedReads++;
-			dma.ReadCPU(CPUTarget.ChipReg, address, size);
+			dma.ReadCPU(insaddr, CPUTarget.ChipReg, address, size);
 			v |= dma.ChipsetSync();
 
 			return v;
