@@ -38,7 +38,7 @@ namespace Jammy.Main
 			components = new System.ComponentModel.Container();
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Jammy));
 			lbRegisters = new ListBox();
-			txtDisassembly = new RichTextBox();
+			txtDisassembly = new VirtualTextBox();
 			menuDisassembly = new ContextMenuStrip(components);
 			toolStripBreakpoint = new ToolStripMenuItem();
 			toolStripSkip = new ToolStripMenuItem();
@@ -49,7 +49,7 @@ namespace Jammy.Main
 			btnStop = new Button();
 			btnGo = new Button();
 			btnReset = new Button();
-			txtMemory = new RichTextBox();
+			txtMemory = new VirtualTextBox();
 			menuMemory = new ContextMenuStrip(components);
 			menuMemoryGotoItem = new ToolStripMenuItem();
 			menuMemoryFindItem = new ToolStripMenuItem();
@@ -1017,12 +1017,12 @@ namespace Jammy.Main
 		#endregion
 
 		private System.Windows.Forms.ListBox lbRegisters;
-		private System.Windows.Forms.RichTextBox txtDisassembly;
+		private VirtualTextBox txtDisassembly;
 		private System.Windows.Forms.Button btnStep;
 		private System.Windows.Forms.Button btnStop;
 		private System.Windows.Forms.Button btnGo;
 		private System.Windows.Forms.Button btnReset;
-		private System.Windows.Forms.RichTextBox txtMemory;
+		private VirtualTextBox txtMemory;
 		private System.Windows.Forms.SplitContainer splitDisassembly;
 		private System.Windows.Forms.Button btnRefresh;
 		private System.Windows.Forms.Button btnStepOver;
