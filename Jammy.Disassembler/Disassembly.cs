@@ -391,8 +391,8 @@ namespace Jammy.Disassembler
 			//}
 
 			//we want the maximum line number (plus one) which is less than address, if any
-			if (globalAddressToLine.Any(x=>x.Value.Line < address))
-				return globalAddressToLine.Where(x=>x.Value.Line < address)
+			if (globalAddressToLine.Any(x=>x.Value.Address < address))
+				return globalAddressToLine.Where(x => x.Value.Address < address)
 										.Max(x => x.Value.Line) + 1;
 
 			return 0;
