@@ -133,7 +133,7 @@ namespace Jammy.Debugger
 				if (addressToLine.TryGetValue(i, out int v))
 					return v;
 			}
-			return 0;
+			return -1;
 		}
 
 		public string GetString(List<AddressRange> rng)
