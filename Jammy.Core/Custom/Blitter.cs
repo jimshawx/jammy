@@ -21,8 +21,8 @@ namespace Jammy.Core.Custom
 		private readonly IInterrupt interrupt;
 		private readonly IChipRAM chipRam;
 		private readonly IDMA dma;
-		private readonly EmulationSettings settings;
 		private readonly ILogger logger;
+		private BlitterMode blitterMode;
 
 		public Blitter(IInterrupt interrupt, IChipRAM chipRam, IDMA dma, IOptions<EmulationSettings> settings,
 			ILogger<Blitter> logger)
@@ -30,8 +30,8 @@ namespace Jammy.Core.Custom
 			this.interrupt = interrupt;
 			this.chipRam = chipRam;
 			this.dma = dma;
-			this.settings = settings.Value;
 			this.logger = logger;
+			this.blitterMode = settings.Value.BlitterMode;
 			PreComputeFill();
 		}
 
@@ -40,6 +40,12 @@ namespace Jammy.Core.Custom
 
 		public void Logging(bool enabled) { blitterLog = enabled; }
 		public void Dumping(bool enabled) { blitterDump = enabled; }
+		public void Mode()
+		{
+			if (blitterMode == BlitterMode.Immediate) blitterMode = BlitterMode.Synchronous;
+			else blitterMode = BlitterMode.Immediate;
+			logger.LogTrace($"Mode {blitterMode}");
+		}
 
 		private enum BlitterState
 		{
@@ -198,8 +204,8 @@ namespace Jammy.Core.Custom
 
 			switch (address)
 			{
-				case ChipRegs.BLTCON0: bltcon0 = value; break;
-				case ChipRegs.BLTCON1: bltcon1 = value; break;
+				case ChipRegs.BLTCON0: bltcon0 = value; ashift = (int)(bltcon0>>12); break;
+				case ChipRegs.BLTCON1: bltcon1 = value; bshift = (int)(bltcon1>>12); break;
 
 				case ChipRegs.BLTAFWM: bltafwm = value; break;
 				case ChipRegs.BLTALWM: bltalwm = value; break;
@@ -233,7 +239,7 @@ namespace Jammy.Core.Custom
 				case ChipRegs.BLTDMOD: bltdmod = (uint)(short)value & 0xfffffffe; break;
 
 				case ChipRegs.BLTCDAT: bltcdat = value; break;
-				case ChipRegs.BLTBDAT: bltbdat = value; break;
+				case ChipRegs.BLTBDAT: bltbdat = value; BReady(); break;
 				case ChipRegs.BLTADAT: bltadat = value; break;
 				case ChipRegs.BLTDDAT: bltddat = value; break;
 			}
@@ -347,7 +353,7 @@ namespace Jammy.Core.Custom
 			if ((dmacon & (1 << 9)) == 0)
 				logger.LogTrace($"DMAEN is off! @{insaddr:X8}");
 
-			if (settings.BlitterMode == BlitterMode.Immediate)
+			if (blitterMode == BlitterMode.Immediate)
 				BlitImmediate(insaddr, blitWidth, blitHeight);
 			else
 				BeginBlit();
@@ -366,8 +372,8 @@ namespace Jammy.Core.Custom
 
 			fci = bltcon1 & (1u << 2);
 
-			ashift = (int)(bltcon0 >> 12);
-			bshift = (int)(bltcon1 >> 12);
+			//ashift = (int)(bltcon0 >> 12);
+			//bshift = (int)(bltcon1 >> 12);
 
 			bltzero = 0;
 			w = h = 0;
@@ -398,11 +404,13 @@ namespace Jammy.Core.Custom
 		[Persist]
 		private uint s_bltadat, s_bltbdat;
 
+		private readonly char[] cadence = new char[4];
+
 		//eat a DMA slot
 		private bool BlitStartUp1()
 		{
 			status = BlitterState.BlitStartUp2;
-			dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -410,7 +418,7 @@ namespace Jammy.Core.Custom
 		private bool BlitStartUp2()
 		{
 			status = BlitterState.BlitA;
-			dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -439,14 +447,20 @@ namespace Jammy.Core.Custom
 		//A cycle is always used.
 		private bool BlitA()
 		{
-			status = BlitterState.BlitB;
+			//B also disabled, go straight to afterwards
+			if ((bltcon0 & (uint)BLTCON0.USEB) == 0)
+			{	status = BlitterState.BlitX; cadence[1] = '-'; }
+			else
+				status = BlitterState.BlitB;
 
 			if ((bltcon0 & (uint)BLTCON0.USEA) == 0)
 			{
-				dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+				cadence[0] = '.';
+				//idle this slot
 				return false;
 			}
 
+			cadence[0] = 'Á';
 			dma.ReadReg(DMASource.Blitter, bltapt, DMA.BLTEN, Size.Word, ChipRegs.BLTADAT);
 			return false;
 		}
@@ -455,12 +469,9 @@ namespace Jammy.Core.Custom
 		{
 			status = BlitterState.BlitX;
 
-			if ((bltcon0 & (uint)BLTCON0.USEB) != 0)
-			{ 
-				dma.ReadReg(DMASource.Blitter, bltbpt, DMA.BLTEN, Size.Word, ChipRegs.BLTBDAT);
-				return false;
-			}
-			return true;
+			cadence[1] = 'B';
+			dma.ReadReg(DMASource.Blitter, bltbpt, DMA.BLTEN, Size.Word, ChipRegs.BLTBDAT);
+			return false;
 		}
 
 		private void AReady()
@@ -486,27 +497,6 @@ namespace Jammy.Core.Custom
 			}
 		}
 
-		//Read C if needed, Shift B
-		private bool BlitX()
-		{
-			AReady();
-			BReady();
-
-			status = BlitterState.BlitY;
-
-			if ((bltcon0 & (uint)BLTCON0.USEC) != 0)
-			{
-				dma.ReadReg(DMASource.Blitter, bltcpt, DMA.BLTEN, Size.Word, ChipRegs.BLTCDAT);
-				return false;
-			}
-			else if (IsFillEnabled())
-			{
-				dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
-				return false;
-			}
-			return true;
-		}
-
 		private void BReady()
 		{
 			s_bltbdat = bltbdat;
@@ -529,6 +519,7 @@ namespace Jammy.Core.Custom
 
 		private void Minterm()
 		{
+			AReady();
 			bltddat = 0;
 			if ((bltcon0 & 0x01) != 0) bltddat |= ~s_bltadat & ~s_bltbdat & ~bltcdat & 0xffff;
 			if ((bltcon0 & 0x02) != 0) bltddat |= ~s_bltadat & ~s_bltbdat & bltcdat;
@@ -540,24 +531,122 @@ namespace Jammy.Core.Custom
 			if ((bltcon0 & 0x80) != 0) bltddat |= s_bltadat & s_bltbdat & bltcdat;
 		}
 
+		//Read C if needed, Fill if needed, else D
+		private bool BlitX()
+		{
+			bool useC = (bltcon0 & (uint)BLTCON0.USEC) != 0;
+			bool useD = (bltcon0 & (uint)BLTCON0.USED) != 0;
+			bool useFill = IsFillEnabled();
+
+			if ((useC|useFill) & useD)
+				status = BlitterState.BlitY;
+			else
+			{ status = BlitterState.BlitEndOfWord; cadence[3] = '-'; }
+
+			if (!useC && !useD)
+			{
+				//idle this slot
+				cadence[2] = '.';
+				return false;
+			}
+
+			if (useC)
+			{
+				cadence[2] = 'C';
+				dma.ReadReg(DMASource.Blitter, bltcpt, DMA.BLTEN, Size.Word, ChipRegs.BLTCDAT);
+				return false;
+			}
+			else if (!useFill)
+			{
+				cadence[2] = 'D';
+				Minterm();
+				Fill();
+
+				if ((bltcon1 & (uint)BLTCON1.DOFF) != 0)
+					dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+				else
+					DelayedWrite(bltdpt, (ushort)bltddat);
+
+				return false;
+			}
+			cadence[2] = 'f';
+			return false;
+		}
+
 		private bool BlitY()
 		{
+			status = BlitterState.BlitEndOfWord;
+
+			cadence[3] = 'D';
+
 			Minterm();
 			Fill();
 
-			status = BlitterState.BlitEndOfWord;
+			if ((bltcon1 & (uint)BLTCON1.DOFF) != 0)
+				dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+			else
+				DelayedWrite(bltdpt, (ushort)bltddat);
+
+			return false;
+		}
+
+		private readonly string[] cadences = [
+		".-.-",//none
+		".-D-",//D   
+		".-C-",//C   
+		".-CD",//CD  
+		".B.-",//B   
+		".BD-",//BD  
+		".BC-",//BC  
+		".BCD",//BCD 
+		"A-.-",//A   
+		"A-D-",//AD  
+		"A-C-",//AC  
+		"A-CD",//ACD 
+		"AB.-",//AB  
+		"ABD-",//ABD 
+		"ABC-",//ABC 
+		"ABCD"];//ABCD
+
+		private readonly string[] cadencesF = [
+		".-.-",//none
+		".-fD",//D   
+		".-C-",//C   
+		".-CD",//CD  
+		".B.-",//B   
+		".BfD",//BD  
+		".BC-",//BC  
+		".BCD",//BCD 
+		"A-.-",//A   
+		"A-fD",//AD  
+		"A-C-",//AC  
+		"A-CD",//ACD 
+		"AB.-",//AB  
+		"ABfD",//ABD 
+		"ABC-",//ABC 
+		"ABCD"];//ABCD
+
+		private readonly char[] last = new char[4]; 
+		private bool BlitEndOfWord()
+		{
+			/*
+			bool dirty = false;
+			for (int i = 0; i < 4; i++)
+			{
+				dirty |= (last[i] != cadence[i]);
+				last[i] = cadence[i];
+			}
+			if (dirty)
+			{ 
+				if (IsFillEnabled())
+					logger.LogTrace($"{cadence[0]}{cadence[1]}{cadence[2]}{cadence[3]} {cadencesF[(bltcon0 >> 8) & 0xf]}");
+				else
+					logger.LogTrace($"{cadence[0]}{cadence[1]}{cadence[2]}{cadence[3]} {cadences[(bltcon0 >> 8) & 0xf]}");
+			}
+			*/
 
 			bltzero |= bltddat;
 
-			bool x = false;
-			if (((bltcon0 & (uint)BLTCON0.USED) != 0) && ((bltcon1 & (uint)BLTCON1.DOFF) == 0))
-				x = DelayedWrite(bltdpt, (ushort)bltddat);
-
-			return x;
-		}
-
-		private bool BlitEndOfWord()
-		{
 			if ((bltcon1 & (1u << 1)) != 0)
 			{
 				if ((bltcon0 & (1u << 11)) != 0) bltapt -= 2;
@@ -577,8 +666,7 @@ namespace Jammy.Core.Custom
 			if (w != blitWidth)
 			{
 				status = BlitterState.BlitA;
-				dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
-				return false;
+				return true;
 			}
 
 			if ((bltcon1 & (1u << 1)) != 0)
@@ -605,13 +693,11 @@ namespace Jammy.Core.Custom
 			if (h != blitHeight)
 			{
 				status = BlitterState.BlitA;
-				dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
-				return false;
+				return true;
 			}
 
 			status = BlitterState.BlitDLast;
-			dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
-			return false;
+			return true;
 		}
 
 		private bool BlitDLast()
@@ -676,7 +762,8 @@ namespace Jammy.Core.Custom
 		{
 			uint mode = (bltcon1 >> 3) & 3;
 			//descending mode and one of the fill modes must be set
-			if (mode == 0 || (bltcon1 & (1 << 1)) == 0) return false;
+			//if (mode == 0 || (bltcon1 & (1 << 1)) == 0) return false;
+			if (mode == 0) return false;
 			return true;
 		}
 
@@ -762,7 +849,7 @@ namespace Jammy.Core.Custom
 
 			LineImmediate(insaddr);
 
-			//if (settings.BlitterMode == BlitterMode.Immediate)
+			//if (blitterMode == BlitterMode.Immediate)
 			//	LineImmediate(insaddr);
 			//else
 			//	LineBegin();
@@ -841,7 +928,7 @@ namespace Jammy.Core.Custom
 			status = BlitterState.LineB;
 
 			bltadat = 0x8000u >> x0;
-			dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -868,7 +955,7 @@ namespace Jammy.Core.Custom
 
 			if ((bltcon0 & (1u << 9)) == 0)
 			{
-				dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+				//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 				return false;
 			}
 
@@ -893,8 +980,7 @@ namespace Jammy.Core.Custom
 
 			status = BlitterState.LineB2;
 
-			dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
-
+			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -930,7 +1016,7 @@ namespace Jammy.Core.Custom
 				}
 			}
 
-			dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -1414,4 +1500,52 @@ namespace Jammy.Core.Custom
 			writecache.Value = ushort.Parse((string)obj.GetValue("writecacheValue"));
 		}
 	}
+	
+	/*
+	https://eab.abime.net/showthread.php?t=104887
+
+	/-1-\   /-2-\
+	A - B - X - Y - OUT
+
+	A: Always A channel. Idle cycle if !BLTCON0(A)
+	B: Always B channel. Skipped if !BLTCON0(B) (Shortcut connection 1 active).
+	X: Can be C or D or fill mode idle cycle.
+	Y: D or skipped.
+
+	Normal mode:
+
+	If BLTCON0(C) AND !BLTCON0(D): X=C, shortcut connection 2 is active.
+	If !BLTCON0(C) AND BLTCON0(D): X=D, shortcut connection 2 is active.
+	If !BLTCON0(C) AND !BLTCON0(D): X=idle cycle, shortcut connection 2 is active.
+	If BLTCON0(C) AND BLTCON0(D): X=C, Y=D
+
+	Fill mode extra special case:
+
+	If BLTCON0(D) and !BLTCON0(C): Add extra idle cycle. X=idle cycle,Y=D
+
+	USE    A  B  X  Y   cyc
+	none   .  _  .  _    2
+	D      .  _  D  _    2
+	C      .  _  C  _    2
+	CD     .  _  C  D    3
+	B      .  B  .  _    3
+	BD     .  B  D  _    3
+	BC     .  B  C  _    3
+	BCD    .  B  C  D    4
+	A      A  _  .  _    2
+	AD     A  _  D  _    2
+	AC     A  _  C  _    2
+	ACD    A  _  C  D    3
+	AB     A  B  .  _    3
+	ABD    A  B  D  _    3
+	ABC    A  B  C  _    3
+	ABCD   A  B  C  D    4
+
+	fill, D without C (X becomes an idle, D moves to Y):
+	D      .  _  .  D    3
+	BD     .  B  .  D    4
+	AD     A  _  .  D    3
+	ABD    A  B  .  D    4
+	*/
+
 }
