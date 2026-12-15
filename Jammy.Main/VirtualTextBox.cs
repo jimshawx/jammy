@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -36,14 +37,14 @@ namespace Jammy.Main
 		private readonly float leftPad;
 		private readonly Timer blinkTimer = new Timer();
 		private bool caretOn = true;
+		private bool mouseDown = false;
 
-		int mouseX, mouseY;
 		public VirtualTextBox()
 		{
 			sb.Dock = DockStyle.Right;
 			sb.ValueChanged += (s, e) => this.Invalidate();
 			this.Controls.Add(sb);
-			this.Paint += (s, e) => Redraw(e.Graphics);
+			this.Paint += (s, e) => DoPaint(e.Graphics);
 			this.SizeChanged += (s, e) => { sb.LargeChange = LinesPerPage; this.Invalidate(); };
 			this.MouseWheel += DoMouseWheel;
 			this.MouseDown += DoMouseDown;
@@ -51,7 +52,7 @@ namespace Jammy.Main
 			this.MouseUp += DoMouseUp;
 
 			this.GotFocus += (s, e) => RestartBlink();
-			this.LostFocus += (s, e) => { blinkTimer.Stop(); caretOn = false; this.Invalidate(); };
+			this.LostFocus += (s, e) => { blinkTimer.Stop(); caretOn = false; this.Invalidate(); mouseDown = false; };
 			blinkTimer.Tick += (s, e) => { caretOn = !caretOn; this.Invalidate(); };
 
 			this.DoubleBuffered = true;
@@ -70,28 +71,22 @@ namespace Jammy.Main
 
 		private void DoMouseUp(object s, MouseEventArgs e)
 		{
-			mouseX = -1;
-			/*Trace.WriteLine("Up");*/
+			mouseDown = false;
 		}
 
 		private void DoMouseDown(object s, MouseEventArgs e)
 		{
 			SelectionStart = GetCharIndexFromPosition(e.Location);
 			SelectionLength = 0;
-			mouseX = e.X;
-			mouseY = e.Y;
-			/*Trace.WriteLine($"Down {mouseX} {mouseY}");*/ 
+			mouseDown = true;
 		}
 
 		private void DoMouseMove(object s, MouseEventArgs e)
 		{
-			if (mouseX < 0 || (e.Button & MouseButtons.Left) == 0) return;
+			if (!mouseDown || (e.Button & MouseButtons.Left) == 0) return;
 
 			var selectionEnd = GetCharIndexFromPosition(e.Location);
 			SelectionLength = selectionEnd - SelectionStart;
-
-			//SelectionLength = PixelToColumn(e.X - mouseX);
-			/*Trace.WriteLine($"SelectionLength: {SelectionLength}");*/
 		}
 
 		private float ColumnToPixel(int column)
@@ -126,7 +121,12 @@ namespace Jammy.Main
 
 		public int GetCharIndexFromPosition(Point mouse)
 		{
+			if (mouse.X < 0) mouse.X = 0;
+			if (mouse.Y < 0) mouse.Y = 0;
+
 			int line = sb.Value + mouse.Y / font.Height;
+			if (line >= lineStarts.Count) line = lineStarts.Count-1;
+
 			int column = PixelToColumn(mouse.X);
 			if (column >= LineLength(line)) column = Math.Max(0, LineLength(line));
 
@@ -170,7 +170,7 @@ namespace Jammy.Main
 		{
 			if (i + 1 >= lineStarts.Count) return lines.Length;
 			int end = lineStarts[i + 1] - 1;
-			if (end > lineStarts[i] && lines[end - 1] == '\r') end--;
+			while (end > lineStarts[i] && char.IsWhiteSpace(lines[end - 1])) end--;
 			return end;
 		}
 
@@ -183,7 +183,7 @@ namespace Jammy.Main
 			return lines.Substring(start, LineEnd(i) - start).TrimEnd();
 		}
 
-		private void Redraw(Graphics g)
+		private void DoPaint(Graphics g)
 		{
 			int selectLineStart = GetLineFromCharIndex(SelectionStart);
 			int selectLineEnd = GetLineFromCharIndex(SelectionStart + SelectionLength);
@@ -279,6 +279,10 @@ namespace Jammy.Main
 			set
 			{
 				lines = value??string.Empty;
+
+				if (lines.IndexOf('\t') != -1)
+					Trace.WriteLine("Tabs are not supported in VirtualTextBox");
+
 				lineStarts.Clear();
 				int i = 0;
 				lineStarts.Add(0);
