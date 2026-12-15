@@ -114,9 +114,11 @@ namespace Jammy.Main
 
 		public int Find(string searchText, int startChar, RichTextBoxFinds options)
 		{
-			var lineStart = GetLineFromCharIndex(startChar);
-			var columnStart = startChar - lineStart;
-			return 0;
+			var compare = StringComparison.InvariantCultureIgnoreCase;
+			if ((options & RichTextBoxFinds.MatchCase) != 0) compare = StringComparison.InvariantCulture;
+			if ((options & RichTextBoxFinds.Reverse) != 0)
+				return Text.LastIndexOf(searchText, startChar, compare);
+			return Text.IndexOf(searchText, startChar, compare);
 		}
 
 		public int GetCharIndexFromPosition(Point mouse)
