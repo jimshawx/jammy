@@ -26,6 +26,8 @@ namespace Jammy.Disassembler
 		private readonly IAnalysis analysis;
 		private readonly IDebugMemoryMapper memory;
 
+		private const string tab = "      ";
+
 		public Disassembly(IDebugMemoryMapper memory, IBreakpointCollection breakpoints,
 			IDisassembler disassembler, ILabeller labeller,
 			IInstructionAnalysisDatabase instructionAnalysisDatabase, IEADatabase eaDatabase,
@@ -123,7 +125,7 @@ namespace Jammy.Disassembler
 					var label = labeller.LabelName((uint)address);
 					ade.Lines.Add("");
 					ade.Lines.Add("---------------------------------------------------------------------------");
-					ade.Lines.Add($"\t{label}()");
+					ade.Lines.Add($"{tab}{label}()");
 					ade.Lines.Add("---------------------------------------------------------------------------");
 					ade.Lines.Add("");
 					line += 5;

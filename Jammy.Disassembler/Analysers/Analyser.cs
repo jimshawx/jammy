@@ -35,6 +35,8 @@ namespace Jammy.Disassembler.Analysers
 		private readonly IEADatabase eaDatabase;
 		private readonly EmulationSettings settings;
 
+		private const string tab = "      ";
+
 		public Analyser(IKickstartAnalysis kickstartAnalysis, ILabeller labeller,
 			IDebugMemoryMapper mem, IOptions<EmulationSettings> settings,
 			IDisassembler disassembler, IEADatabase eaDatabase,
@@ -377,7 +379,7 @@ namespace Jammy.Disassembler.Analysers
 				//F85762  00F85804                                RT_INIT(execution address)
 
 				analysis.AddHeader(address, "");
-				analysis.AddHeader(address, $"\t; The {tag.Name} RomTag Structure");
+				analysis.AddHeader(address, $"{tab}; The {tag.Name} RomTag Structure");
 				analysis.AddHeader(address, "");
 
 				MakeMemType(address, MemType.Word, null); analysis.AddComment(address, com[0]); address += 2;
@@ -400,7 +402,7 @@ namespace Jammy.Disassembler.Analysers
 					address = tag.Init;
 
 					analysis.AddHeader(address, "");
-					analysis.AddHeader(address, $"\t; {tag.Name} init struct");
+					analysis.AddHeader(address, $"{tab}; {tag.Name} init struct");
 					analysis.AddComment(address, "size");
 					MakeMemType(address, MemType.Long, null);
 					uint size = mem.UnsafeRead32(address);
@@ -427,7 +429,7 @@ namespace Jammy.Disassembler.Analysers
 						address = fninit;
 
 						analysis.AddHeader(address, "");
-						analysis.AddHeader(address, $"\t; {tag.Name} init");
+						analysis.AddHeader(address, $"{tab}; {tag.Name} init");
 						analysis.AddHeader(address, "");
 					}
 				}
@@ -438,7 +440,7 @@ namespace Jammy.Disassembler.Analysers
 						address = tag.Init;
 
 						analysis.AddHeader(address, "");
-						analysis.AddHeader(address, $"\t; {tag.Name} init");
+						analysis.AddHeader(address, $"{tab}; {tag.Name} init");
 						analysis.AddHeader(address, "");
 					}
 				}
@@ -451,7 +453,7 @@ namespace Jammy.Disassembler.Analysers
 
 			analysis.AddHeader(address, "");
 			analysis.AddHeader(address, "---------------------------------------------------------------------------");
-			analysis.AddHeader(address, $"\t{name}");
+			analysis.AddHeader(address, $"{tab}{name}");
 			analysis.AddHeader(address, "---------------------------------------------------------------------------");
 			analysis.AddHeader(address, "");
 		}
@@ -465,7 +467,7 @@ namespace Jammy.Disassembler.Analysers
 			if (name == null) name = $"fntable_{fntable:X8}";
 
 			analysis.AddHeader(address, "");
-			analysis.AddHeader(address, $"\t; {name} vectors");
+			analysis.AddHeader(address, $"{tab}; {name} vectors");
 
 			if (size == Size.Word)
 			{
@@ -476,7 +478,7 @@ namespace Jammy.Disassembler.Analysers
 					uint u = fntable + s;
 					analysis.AddHeader(u, "");
 					analysis.AddHeader(u, "---------------------------------------------------------------------------");
-					analysis.AddHeader(u, $"\t{name}_{idx}");
+					analysis.AddHeader(u, $"{tab}{name}_{idx}");
 					analysis.AddHeader(u, "---------------------------------------------------------------------------");
 					analysis.AddHeader(u, "");
 
@@ -494,7 +496,7 @@ namespace Jammy.Disassembler.Analysers
 
 					analysis.AddHeader(u, "");
 					analysis.AddHeader(u, "---------------------------------------------------------------------------");
-					analysis.AddHeader(u, $"\t{name}_{idx}");
+					analysis.AddHeader(u, $"{tab}{name}_{idx}");
 					analysis.AddHeader(u, "---------------------------------------------------------------------------");
 					analysis.AddHeader(u, "");
 
@@ -512,7 +514,7 @@ namespace Jammy.Disassembler.Analysers
 			uint address = fntable;
 
 			analysis.AddHeader(address, "");
-			analysis.AddHeader(address, $"\t; {name} vectors");
+			analysis.AddHeader(address, $"{tab}; {name} vectors");
 
 			ushort s = mem.UnsafeRead16(address);
 			int idx = 0;
@@ -530,11 +532,11 @@ namespace Jammy.Disassembler.Analysers
 					string lvo = LVO(type, name, idx);
 					//analysis.AddHeader(u, "");
 					//analysis.AddHeader(u, "---------------------------------------------------------------------------");
-					//analysis.AddHeader(u, $"\t{lvo}");
+					//analysis.AddHeader(u, $"{tab}{lvo}");
 					//analysis.AddHeader(u, "---------------------------------------------------------------------------");
 					//analysis.AddHeader(u, "");
 
-					analysis.AddComment(address, $"\tjmp ${u:X6}\t{(idx + 1) * -6}\t{lvo}");
+					analysis.AddComment(address, $"{tab}jmp ${u:X6}{tab}{(idx + 1) * -6}{tab}{lvo}");
 					MakeMemType(address, MemType.Word, null);
 					address += 2;
 					idx++;
@@ -552,11 +554,11 @@ namespace Jammy.Disassembler.Analysers
 					string lvo = LVO(type, name, idx);
 					//analysis.AddHeader(u, "");
 					//analysis.AddHeader(u, "---------------------------------------------------------------------------");
-					//analysis.AddHeader(u, $"\t{lvo}");
+					//analysis.AddHeader(u, $"{tab}{lvo}");
 					//analysis.AddHeader(u, "---------------------------------------------------------------------------");
 					//analysis.AddHeader(u, "");
 
-					analysis.AddComment(address, $"\tjmp ${u:X6}\t{(idx + 1) * -6}\t{lvo}");
+					analysis.AddComment(address, $"{tab}jmp ${u:X6}{tab}{(idx + 1) * -6}{tab}{lvo}");
 					MakeMemType(address, MemType.Long, null);
 					address += 4;
 					idx++;
@@ -995,6 +997,9 @@ namespace Jammy.Disassembler.Analysers
 
 				var split = line.SplitSmart(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
 
+				//there might be a bunch of tabs instead of spaces
+				line = line.Replace("\t", $"{tab}");
+
 				if (string.IsNullOrWhiteSpace(line) || line.StartsWith('*') || line.TrimStart().StartsWith(';'))
 				{
 					//whitespace, lines starting with * or ; are all headers.
@@ -1033,7 +1038,7 @@ namespace Jammy.Disassembler.Analysers
 					//     or           ........ followed by a mix of byte/word/long possibly followed by a comment
 
 					//there might be a bunch of tabs instead of spaces
-					line = Regex.Replace(line, "\t", "       ");
+					//line = Regex.Replace(line, "\t", $"{tab}");
 
 					if (hex6.IsMatch(line))
 					{
