@@ -30,11 +30,11 @@ namespace Jammy.Main
 		private string lines = string.Empty;
 		private readonly List<int> lineStarts = new List<int>();
 		private ScrollBar sb = new VScrollBar();
-		private Font font = new Font("Cascadia Mono", 7.25f);
+		private Font font => this.Font;
 
 		private int LinesPerPage => this.ClientSize.Height / font.Height;
-		private readonly float charWidth;
-		private readonly float leftPad;
+		private float charWidth;
+		private float leftPad;
 		private readonly Timer blinkTimer = new Timer();
 		private bool caretOn = true;
 		private bool mouseDown = false;
@@ -56,6 +56,11 @@ namespace Jammy.Main
 			blinkTimer.Tick += (s, e) => { caretOn = !caretOn; this.Invalidate(); };
 
 			this.DoubleBuffered = true;
+		}
+
+		protected override void OnCreateControl()
+		{
+			base.OnCreateControl();
 
 			using (var g = CreateGraphics())
 			{
@@ -116,9 +121,20 @@ namespace Jammy.Main
 		{
 			var compare = StringComparison.InvariantCultureIgnoreCase;
 			if ((options & RichTextBoxFinds.MatchCase) != 0) compare = StringComparison.InvariantCulture;
+
+			int i;
 			if ((options & RichTextBoxFinds.Reverse) != 0)
-				return Text.LastIndexOf(searchText, startChar, compare);
-			return Text.IndexOf(searchText, startChar, compare);
+				i = Text.LastIndexOf(searchText, startChar, compare);
+			else
+				i = Text.IndexOf(searchText, startChar, compare);
+
+			if (i != -1 && (options & RichTextBoxFinds.NoHighlight) != 0)
+			{
+				SelectionStart = i;
+				SelectionLength = searchText.Length;
+			}
+
+			return i;
 		}
 
 		public int GetCharIndexFromPosition(Point mouse)
@@ -192,6 +208,8 @@ namespace Jammy.Main
 			int selectStart = SelectionStart;
 			int selectEnd = SelectionStart + SelectionLength;
 
+			int caretLine = selectLineStart;
+
 			//swap the start and end
 			if (SelectionLength < 0)
 			{
@@ -203,8 +221,6 @@ namespace Jammy.Main
 				selectStart = selectEnd;
 				selectEnd = tmp;
 			}
-
-			int caretLine = selectLineStart;
 
 			var p = new PointF(0, 0);
 			g.Clear(Color.White);
