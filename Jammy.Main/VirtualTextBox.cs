@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -22,8 +23,9 @@ namespace Jammy.Main
 		public bool WordWrap { get; internal set; }
 
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-		public int SelectionStart { get => field; set { field = value; this.Invalidate(); } } = -1;
-		private int SelectionLength;
+		public int SelectionStart { get => field; set { field = value; RestartBlink(); } } = -1;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public int SelectionLength { get => field; set { var oldfield = field; field = value; if (oldfield != field) this.Invalidate();  } }
 
 		private string lines = string.Empty;
 		private readonly List<int> lineStarts = new List<int>();
@@ -31,7 +33,12 @@ namespace Jammy.Main
 		private Font font = new Font("Cascadia Mono", 7.25f);
 
 		private int LinesPerPage => this.ClientSize.Height / font.Height;
+		private readonly float charWidth;
+		private readonly float leftPad;
+		private readonly Timer blinkTimer = new Timer();
+		private bool caretOn = true;
 
+		int mouseX;
 		public VirtualTextBox()
 		{
 			sb.Dock = DockStyle.Right;
@@ -40,12 +47,47 @@ namespace Jammy.Main
 			this.Paint += (s, e) => Redraw(e.Graphics);
 			this.SizeChanged += (s, e) => { sb.LargeChange = LinesPerPage; this.Invalidate(); };
 			this.MouseWheel += DoMouseWheel;
+			this.MouseDown += (s, e) => { SelectionStart = GetCharIndexFromPosition(e.Location); SelectionLength = 0; mouseX = e.X; /*Trace.WriteLine($"down {mouseX}");*/ };
+			this.MouseMove += (s, e) => {
+				if (mouseX < 0 || (e.Button & MouseButtons.Left) == 0) return;
+				SelectionLength = PixelToColumn(e.X - mouseX); /*Trace.WriteLine($"SelectionLength: {SelectionLength}");*/ };
+			this.MouseUp += (s, e) => { mouseX = -1; /*Trace.WriteLine("Up");*/ };
+
+			this.GotFocus += (s, e) => RestartBlink();
+			this.LostFocus += (s, e) => { blinkTimer.Stop(); caretOn = false; this.Invalidate(); };
+			blinkTimer.Tick += (s, e) => { caretOn = !caretOn; this.Invalidate(); };
+
 			this.DoubleBuffered = true;
+
+			using (var g = CreateGraphics())
+			{
+				//the width of a character as the default renderer would render it
+				charWidth = g.MeasureString("MM", font, int.MaxValue).Width
+						- g.MeasureString("M", font, int.MaxValue).Width;
+
+				//the difference between an unpadded character and the default renderer padded character
+				leftPad = (g.MeasureString("M", font, int.MaxValue).Width
+					- g.MeasureString("M", font, int.MaxValue, StringFormat.GenericTypographic).Width) / 2.0f;
+			}
 		}
 
-		private void VirtualTextBox_MouseWheel(object sender, MouseEventArgs e)
+		private float ColumnToPixel(int column)
 		{
-			throw new NotImplementedException();
+			return leftPad + column * charWidth;
+		}
+
+		private int PixelToColumn(float pixel)
+		{
+			return (int)((pixel - leftPad + charWidth*0.5f) / charWidth);
+		}
+
+		private void RestartBlink()
+		{
+			caretOn = true;
+			blinkTimer.Stop();
+			int blink = SystemInformation.CaretBlinkTime;
+			if (blink > 0 && this.Focused) { blinkTimer.Interval = blink; blinkTimer.Start(); }
+			this.Invalidate();
 		}
 
 		public void DeselectAll()
@@ -63,8 +105,16 @@ namespace Jammy.Main
 		public int GetCharIndexFromPosition(Point mouse)
 		{
 			int line = sb.Value + mouse.Y / font.Height;
-			int column = 0;//mouse.X;
-			return GetFirstCharIndexFromLine(line) + column;
+			int column = PixelToColumn(mouse.X);
+			if (column >= LineLength(line)) column = Math.Max(0, LineLength(line));
+
+			int firstChar = GetFirstCharIndexFromLine(line);
+
+			//Trace.WriteLine($"Mouse position: {mouse}, Line: {line}, Column: {column} fc:{firstChar}");
+
+			if (firstChar < 0) return -1;
+
+			return firstChar + column;
 		}
 
 		public int GetFirstCharIndexFromLine(int line)
@@ -77,8 +127,7 @@ namespace Jammy.Main
 		{
 			if (charIndex < 0) return -1;
 			int k = lineStarts.BinarySearch(Math.Min(charIndex, lines.Length));
-			if (k < 0) k = -k - 1;
-			return Math.Min(k, lineStarts.Count - 1);
+			return k >= 0 ? k : ~k - 1;
 		}
 
 		public void ScrollToCaret()
@@ -109,25 +158,87 @@ namespace Jammy.Main
 		{
 			if (i < 0 || i >= lineStarts.Count) return string.Empty;
 			var start = lineStarts[i];
-			return lines.Substring(start, LineEnd(i) - start);
+			return lines.Substring(start, LineEnd(i) - start).TrimEnd();
 		}
 
 		private void Redraw(Graphics g)
 		{
 			int selectedLine = GetLineFromCharIndex(SelectionStart);
 
+			int caretLine = selectedLine;
+
 			var p = new PointF(0, 0);
 			g.Clear(Color.White);
+
 			var y = 0;
 			for (int i = sb.Value; i < lineStarts.Count; i++)
 			{
 				string line = GetLine(i);
+				p.X = 0;
 				p.Y = y;
 				
 				if (i == selectedLine)
-					g.DrawString(line, font, Brushes.Red, p);
+				{
+					try
+					{
+						int ss = SelectionStart;
+						int sl = SelectionLength;
+						int selectedColumn = ss == -1 ? 0 : ss - lineStarts[selectedLine];
+						if (sl < 0 && ss != -1)
+						{
+							ss += sl; sl = Math.Abs(sl);
+							selectedColumn = ss - lineStarts[selectedLine];
+						}
+						if (selectedColumn < 0) selectedColumn = 0;
+
+						string firstBit = line.Substring(0, selectedColumn);
+						int length = Math.Min(line.Length, sl);
+						if (length + selectedColumn >= line.Length) length = line.Length - selectedColumn;
+						//Trace.WriteLine($"{selectedColumn} {SelectionLength} {length}");
+						string selectedBit = line.Substring(selectedColumn, length);
+						string lastBit = line.Substring(selectedColumn + length);
+						//Trace.WriteLine($"--{line}");
+						//Trace.WriteLine($"++{firstBit}{selectedBit}{lastBit}");
+						//Trace.WriteLine($"++{firstBit}");
+						//Trace.WriteLine($"++{new string('#', firstBit.Length)}{selectedBit}");
+						//Trace.WriteLine($"++{new string('#', firstBit.Length)}{new string('$', selectedBit.Length)}{lastBit}");
+
+						g.DrawString(firstBit, font, Brushes.Black, p);
+						//p.X = g.MeasureString(firstBit + '|', font, int.MaxValue).Width - g.MeasureString("|", font, int.MaxValue).Width;
+						p.X = ColumnToPixel(firstBit.Length)-leftPad;
+						g.DrawString(selectedBit, font, Brushes.Red, p);
+						//p.X = g.MeasureString(firstBit+selectedBit+"|", font, int.MaxValue).Width - g.MeasureString("|", font, int.MaxValue).Width;
+						p.X = ColumnToPixel(firstBit.Length + selectedBit.Length)-leftPad;
+
+						g.DrawString(lastBit, font, Brushes.Black, p);
+
+						//for (int j = 0; j < line.Length; j++)
+						//	g.DrawRectangle(new Pen(Brushes.Olive), new RectangleF(ColumnToPixel(j), y, charWidth, font.Height));
+
+						//var sf = (StringFormat)StringFormat.GenericTypographic.Clone();
+						//sf.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
+						//float ww = g.MeasureString(line, font, int.MaxValue).Width;
+
+						//float wq = ww/Math.Max(1,line.Length);
+						//Trace.WriteLine($"CC {charWidth} {wq}");
+
+						//g.DrawRectangle(new Pen(Brushes.Purple), new RectangleF(0,y,ww,font.Height));
+					}
+					catch (Exception ex)
+					{
+						g.DrawString(line, font, Brushes.Red, p);
+					}
+				}
 				else
+				{ 
 					g.DrawString(line, font, Brushes.Black, p);
+				}
+
+				if (SelectionStart >= 0 && i == caretLine && caretOn)
+				{
+					int col = SelectionStart - lineStarts[i];
+					g.FillRectangle(Brushes.Black, ColumnToPixel(col), y, SystemInformation.CaretWidth, font.Height);
+				}
 
 				y += font.Height;
 				if (y > this.Height)
