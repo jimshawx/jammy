@@ -864,22 +864,22 @@ namespace Jammy.UI.Settings
 			// rbSynchronous
 			// 
 			rbSynchronous.AutoSize = true;
+			rbSynchronous.Checked = true;
 			rbSynchronous.Location = new System.Drawing.Point(186, 43);
 			rbSynchronous.Name = "rbSynchronous";
 			rbSynchronous.Size = new System.Drawing.Size(182, 36);
 			rbSynchronous.TabIndex = 1;
+			rbSynchronous.TabStop = true;
 			rbSynchronous.Text = "Synchronous";
 			rbSynchronous.UseVisualStyleBackColor = true;
 			// 
 			// rbImmediate
 			// 
 			rbImmediate.AutoSize = true;
-			rbImmediate.Checked = true;
 			rbImmediate.Location = new System.Drawing.Point(21, 43);
 			rbImmediate.Name = "rbImmediate";
 			rbImmediate.Size = new System.Drawing.Size(159, 36);
 			rbImmediate.TabIndex = 0;
-			rbImmediate.TabStop = true;
 			rbImmediate.Text = "Immediate";
 			rbImmediate.UseVisualStyleBackColor = true;
 			// 

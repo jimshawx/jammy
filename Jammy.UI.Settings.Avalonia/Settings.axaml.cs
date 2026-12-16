@@ -13,7 +13,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.Json.Nodes;
 
 /*
 	Copyright 2020-2026 James Shaw. All Rights Reserved.
@@ -671,9 +670,11 @@ namespace Jammy.UI.Settings.Avalonia
 					currentSettings.FloppyCount = 1;
 					currentSettings.FloppySpeed = FloppySpeed.CycleExact;
 					currentSettings.KickStart = "kick13.rom";
+					currentSettings.HardDiskCount = 0;
+					currentSettings.FolderCount = 0;
 					currentSettings.CPU = CPUType.Moira;
 					currentSettings.Sku = CPUSku.MC68000;
-					currentSettings.BlitterMode = BlitterMode.Immediate;
+					currentSettings.BlitterMode = BlitterMode.Synchronous;
 					currentSettings.DF0 = disks[0];
 					currentSettings.DF1 = disks[1];
 					currentSettings.DF2 = disks[2];
@@ -693,9 +694,11 @@ namespace Jammy.UI.Settings.Avalonia
 					currentSettings.FloppyCount = 1;
 					currentSettings.FloppySpeed = FloppySpeed.CycleExact;
 					currentSettings.KickStart = "kick204.rom";
+					currentSettings.HardDiskCount = 0;
+					currentSettings.FolderCount = 0;
 					currentSettings.CPU = CPUType.Moira;
 					currentSettings.Sku = CPUSku.MC68000;
-					currentSettings.BlitterMode = BlitterMode.Immediate;
+					currentSettings.BlitterMode = BlitterMode.Synchronous;
 					currentSettings.DF0 = disks[0];
 					currentSettings.DF1 = disks[1];
 					currentSettings.DF2 = disks[2];
@@ -716,9 +719,10 @@ namespace Jammy.UI.Settings.Avalonia
 					currentSettings.FloppySpeed = FloppySpeed.CycleExact;
 					currentSettings.KickStart = "kick205.rom";
 					currentSettings.HardDiskCount = 0;
+					currentSettings.FolderCount = 0;
 					currentSettings.CPU = CPUType.Moira;
 					currentSettings.Sku = CPUSku.MC68000;
-					currentSettings.BlitterMode = BlitterMode.Immediate;
+					currentSettings.BlitterMode = BlitterMode.Synchronous;
 					currentSettings.DF0 = disks[0];
 					currentSettings.DF1 = disks[1];
 					currentSettings.DF2 = disks[2];
@@ -739,9 +743,10 @@ namespace Jammy.UI.Settings.Avalonia
 					currentSettings.FloppySpeed = FloppySpeed.CycleExact;
 					currentSettings.KickStart = "kick31_a1200.rom";
 					currentSettings.HardDiskCount = 0;
+					currentSettings.FolderCount = 0;
 					currentSettings.CPU = CPUType.Moira;
 					currentSettings.Sku = CPUSku.MC68EC020;
-					currentSettings.BlitterMode = BlitterMode.Immediate;
+					currentSettings.BlitterMode = BlitterMode.Synchronous;
 					currentSettings.DF0 = disks[0];
 					currentSettings.DF1 = disks[1];
 					currentSettings.DF2 = disks[2];
@@ -766,7 +771,8 @@ namespace Jammy.UI.Settings.Avalonia
 					currentSettings.FloppySpeed = FloppySpeed.CycleExact;
 					currentSettings.KickStart = "kick31_a3000.rom";
 					currentSettings.HardDiskCount = 0;
-					currentSettings.BlitterMode = BlitterMode.Immediate;
+					currentSettings.FolderCount = 0;
+					currentSettings.BlitterMode = BlitterMode.Synchronous;
 					currentSettings.DF0 = disks[0];
 					currentSettings.DF1 = disks[1];
 					currentSettings.DF2 = disks[2];
@@ -791,7 +797,8 @@ namespace Jammy.UI.Settings.Avalonia
 					currentSettings.FloppySpeed = FloppySpeed.CycleExact;
 					currentSettings.KickStart = "kick31_a4000.rom";
 					currentSettings.HardDiskCount = 0;
-					currentSettings.BlitterMode = BlitterMode.Immediate;
+					currentSettings.FolderCount = 0;
+					currentSettings.BlitterMode = BlitterMode.Synchronous;
 					currentSettings.DF0 = disks[0];
 					currentSettings.DF1 = disks[1];
 					currentSettings.DF2 = disks[2];
