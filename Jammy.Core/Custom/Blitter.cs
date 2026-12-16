@@ -936,7 +936,6 @@ namespace Jammy.Core.Custom
 			if ((bltcon0 & (uint)BLTCON0.USEB) == 0) return true;//B is off, keep going
 
 			dma.ReadReg(DMASource.Blitter, bltbpt, DMA.BLTEN, Size.Word, ChipRegs.BLTBDAT);
-			bltbpt += bltbmod;
 			return false;
 		}
 
@@ -1116,10 +1115,7 @@ namespace Jammy.Core.Custom
 			while (length-- > 0)
 			{
 				if (useB)
-				{
 					bltbdat = chipRam.ImmediateRead(insaddr, bltbpt, Size.Word);
-					bltbpt += bltbmod;
-				}
 
 				if (useC)
 					bltcdat = chipRam.ImmediateRead(insaddr, bltcpt, Size.Word);
@@ -1139,6 +1135,12 @@ namespace Jammy.Core.Custom
 				if ((bltcon0 & 0x20) != 0) bltddat |= bltadatsh & ~bltbdatror & bltcdat;
 				if ((bltcon0 & 0x40) != 0) bltddat |= bltadatsh & bltbdatror & ~bltcdat;
 				if ((bltcon0 & 0x80) != 0) bltddat |= bltadatsh & bltbdatror & bltcdat;
+
+				if (useB)
+				{
+					bltbdat = chipRam.ImmediateRead(insaddr, bltbpt, Size.Word);
+					bltbpt += bltbmod;
+				}
 
 				//oddly, USEC must be checked, not USED
 				if (useC && !doff)
