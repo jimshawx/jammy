@@ -1143,11 +1143,12 @@ namespace Jammy.Core.Custom
 				}
 
 				//oddly, USEC must be checked, not USED
-				if (useC && !doff)
+				if (useC)
 				{
 					if (writeBit)
 					{
-						chipRam.ImmediateWrite(insaddr, bltdpt, bltddat, Size.Word);
+						if (!doff)
+							chipRam.ImmediateWrite(insaddr, bltdpt, bltddat, Size.Word);
 						if (sing) writeBit = false;
 					}
 				}
