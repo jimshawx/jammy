@@ -46,23 +46,25 @@ namespace Jammy.Core.Custom
 			this.logger = logger;
 		}
 
-		private bool blitterDebugging = false;
-		private bool blitterDumping = false;
+		//private bool blitterDebugging = false;
+		//private bool blitterDumping = false;
 		public void DebugKeyDown(int obj)
 		{
-			if (obj == (int)VK.VK_F2)
-			{
-				blitterDebugging ^= true;
-				logger.LogTrace($"Blitter Debugging {(blitterDebugging?"enabled":"disabled")}");
-				blitter.Logging(blitterDebugging);
-				copper.Dumping(blitterDebugging);
-			}
+			//if (obj == (int)VK.VK_F2)
+			//{
+			//	blitterDebugging ^= true;
+			//	logger.LogTrace($"Blitter Debugging {(blitterDebugging?"enabled":"disabled")}");
+			//	blitter.Logging(blitterDebugging);
+			//	copper.Dumping(blitterDebugging);
+			//}
 
-			if (obj == (int)VK.VK_F4)
-			{
-				blitterDumping ^= true;
-				blitter.Dumping(blitterDumping);
-			}
+			//if (obj == (int)VK.VK_F4)
+			//{
+			//	blitterDumping ^= true;
+			//	blitter.Dumping(blitterDumping);
+			//}
+			if (obj == (int)VK.VK_F4) blitter.BlitMode();
+			if (obj == (int)VK.VK_F2) blitter.LineMode();
 		}
 
 		public void DebugKeyUp(int obj){}

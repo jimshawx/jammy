@@ -23,6 +23,7 @@ namespace Jammy.Core.Custom
 		private readonly IDMA dma;
 		private readonly ILogger logger;
 		private BlitterMode blitterMode;
+		private BlitterMode lineMode;
 
 		public Blitter(IInterrupt interrupt, IChipRAM chipRam, IDMA dma, IOptions<EmulationSettings> settings,
 			ILogger<Blitter> logger)
@@ -31,7 +32,7 @@ namespace Jammy.Core.Custom
 			this.chipRam = chipRam;
 			this.dma = dma;
 			this.logger = logger;
-			this.blitterMode = settings.Value.BlitterMode;
+			this.blitterMode = this.lineMode = settings.Value.BlitterMode;
 			PreComputeFill();
 		}
 
@@ -40,11 +41,17 @@ namespace Jammy.Core.Custom
 
 		public void Logging(bool enabled) { blitterLog = enabled; }
 		public void Dumping(bool enabled) { blitterDump = enabled; }
-		public void Mode()
+		public void BlitMode()
 		{
 			if (blitterMode == BlitterMode.Immediate) blitterMode = BlitterMode.Synchronous;
 			else blitterMode = BlitterMode.Immediate;
-			logger.LogTrace($"Mode {blitterMode}");
+			logger.LogTrace($"BlitMode {blitterMode}");
+		}
+		public void LineMode()
+		{
+			if (lineMode == BlitterMode.Immediate) lineMode = BlitterMode.Synchronous;
+			else lineMode = BlitterMode.Immediate;
+			logger.LogTrace($"LineMode {lineMode}");
 		}
 
 		private enum BlitterState
@@ -410,7 +417,6 @@ namespace Jammy.Core.Custom
 		private bool BlitStartUp1()
 		{
 			status = BlitterState.BlitStartUp2;
-			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -418,7 +424,6 @@ namespace Jammy.Core.Custom
 		private bool BlitStartUp2()
 		{
 			status = BlitterState.BlitA;
-			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -847,58 +852,50 @@ namespace Jammy.Core.Custom
 			if (blitterDump)
 				DumpBlitterState(insaddr, bltsize>>6);
 
-			LineImmediate(insaddr);
-
-			//if (blitterMode == BlitterMode.Immediate)
-			//	LineImmediate(insaddr);
-			//else
-			//	LineBegin();
+			if (lineMode == BlitterMode.Immediate)
+				LineImmediate(insaddr);
+			else
+				LineBegin();
 		}
 
 		[Persist]
-		private uint length;
+		private int length;
 		[Persist]
 		private bool writeBit;
 		[Persist]
-		private ushort mask;
+		private int x0;
 		[Persist]
-		private int x0, x1;
+		private uint dmx;
 		[Persist]
-		private int y1;
+		private uint dmy;
 		[Persist]
-		private int dm;
-		[Persist]
-		private bool sing;
+		private bool sign;
 		[Persist]
 		private int sx, sy;
 		[Persist]
-		private int dx, dy;
+		private int ror;
 
 		private bool LineBegin()
 		{
 			dma.ClearWaitingForDMA(DMASource.Blitter);
 
-			uint octant = (bltcon1 >> 2) & 7;
-			sing = (bltcon1 & (1 << 1)) != 0;
-
-			//todo: fix this, it should be maximum length line
-			length = bltsize >> 6;
+			sign = (bltcon1 & (uint)BLTCON1.SIGN) != 0;
+			x0 = (int)(bltcon0 >> 12);
+			ror = (int)(bltcon1 >> 12);
+			length = (int)(bltsize >> 6);
+			
+			//todo: should be maximum length line
 			if (length == 0)
 			{
 				interrupt.AssertInterrupt(Types.Interrupt.BLIT);
-				status = BlitterState.Idle;
 				return false;
 			}
 
-			dy = (int)(bltbmod / 2);
-			dx = -(int)bltamod / 2 + dy;
+			dmx = ((bltcon1 & (uint)BLTCON1.SUL) != 0) ? (uint)-bltcmod : bltcmod;
+			dmy = ((bltcon1 & (uint)BLTCON1.AUL) != 0) ? (uint)-bltcmod : bltcmod;
 
-			if (octant < 4) (dx, dy) = (dy, dx);
-
-			sx = 1;
-			if (octant == 2 || octant == 3 || octant == 5 || octant == 7) sx = -1;
-			sy = 1;
-			if (octant == 1 || octant == 3 || octant == 6 || octant == 7) sy = -1;
+			sx = ((bltcon1 & (uint)BLTCON1.AUL) != 0) ? -1 : 1;
+			sy = ((bltcon1 & (uint)BLTCON1.SUL) != 0) ? -1 : 1;
 
 			bltzero = 0;
 
@@ -906,15 +903,6 @@ namespace Jammy.Core.Custom
 			dma.WriteDMACON(0x8000 + (1 << 14) + (1 << 13));
 
 			writeBit = true;
-
-			x0 = (int)(bltcon0 >> 12);
-			int ror = (int)(bltcon1 >> 12);
-
-			mask = (ushort)((bltbdat >> ror) | (bltbdat << (16 - ror)));
-
-			dm = Math.Max(dx, dy);
-			x1 = dm / 2;
-			y1 = dm / 2;
 
 			status = BlitterState.LineA;
 			return false;
@@ -925,10 +913,8 @@ namespace Jammy.Core.Custom
 		//-BC-BD (B is read twice)
 		private bool LineA()
 		{
+			//A always idle
 			status = BlitterState.LineB;
-
-			bltadat = 0x8000u >> x0;
-			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -937,27 +923,20 @@ namespace Jammy.Core.Custom
 			status = BlitterState.LineC;
 
 			//if USEB is off, then it's -C-D, else if -BC-BD
-			if ((bltcon0 & (1u << 10)) == 0) return true;//B is off, keep going
+			if ((bltcon0 & (uint)BLTCON0.USEB) == 0) return true;//B is off, keep going
 
 			dma.ReadReg(DMASource.Blitter, bltbpt, DMA.BLTEN, Size.Word, ChipRegs.BLTBDAT);
+			bltbpt += bltbmod;
 			return false;
 		}
 
 		private bool LineC()
 		{
-			if ((bltcon0 & (1u << 10)) != 0)
-			{
-				int ror = (int)(bltcon1 >> 12);
-				mask = (ushort)((bltbdat >> ror) | (bltbdat << (16 - ror)));
-			}
-
 			status = BlitterState.LineMinterm;
 
-			if ((bltcon0 & (1u << 9)) == 0)
-			{
-				//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
+			//todo: can C even be off?
+			if ((bltcon0 & (uint)BLTCON0.USEC) == 0)
 				return false;
-			}
 
 			dma.ReadReg(DMASource.Blitter, bltcpt, DMA.BLTEN, Size.Word, ChipRegs.BLTCDAT);
 			return false;
@@ -965,23 +944,25 @@ namespace Jammy.Core.Custom
 
 		private bool LineMinterm()
 		{
-			uint bltbdatror = ((mask & 1) != 0) ? 0xffffu : 0;
+			uint bltadatsh = (ushort)((bltadat & bltafwm) >> x0);
+			uint bltbdatror = (ushort)(((bltbdat << 16) | bltbdat) >> ror);
+			if (ror-- == 0) ror = 15;
+
+			bltbdatror = (bltbdatror & 1) != 0 ? 0xffffu : 0;
 
 			bltddat = 0;
-			if ((bltcon0 & 0x01) != 0) bltddat |= ~bltadat & ~bltbdatror & ~bltcdat & 0xffff;
-			if ((bltcon0 & 0x02) != 0) bltddat |= ~bltadat & ~bltbdatror & bltcdat;
-			if ((bltcon0 & 0x04) != 0) bltddat |= ~bltadat & bltbdatror & ~bltcdat;
-			if ((bltcon0 & 0x08) != 0) bltddat |= ~bltadat & bltbdatror & bltcdat;
-			if ((bltcon0 & 0x10) != 0) bltddat |= bltadat & ~bltbdatror & ~bltcdat;
-			if ((bltcon0 & 0x20) != 0) bltddat |= bltadat & ~bltbdatror & bltcdat;
-			if ((bltcon0 & 0x40) != 0) bltddat |= bltadat & bltbdatror & ~bltcdat;
-			if ((bltcon0 & 0x80) != 0) bltddat |= bltadat & bltbdatror & bltcdat;
-			mask = (ushort)((mask << 1) | (mask >> 15));
+			if ((bltcon0 & 0x01) != 0) bltddat |= ~bltadatsh & ~bltbdatror & ~bltcdat & 0xffff;
+			if ((bltcon0 & 0x02) != 0) bltddat |= ~bltadatsh & ~bltbdatror & bltcdat;
+			if ((bltcon0 & 0x04) != 0) bltddat |= ~bltadatsh & bltbdatror & ~bltcdat;
+			if ((bltcon0 & 0x08) != 0) bltddat |= ~bltadatsh & bltbdatror & bltcdat;
+			if ((bltcon0 & 0x10) != 0) bltddat |= bltadatsh & ~bltbdatror & ~bltcdat;
+			if ((bltcon0 & 0x20) != 0) bltddat |= bltadatsh & ~bltbdatror & bltcdat;
+			if ((bltcon0 & 0x40) != 0) bltddat |= bltadatsh & bltbdatror & ~bltcdat;
+			if ((bltcon0 & 0x80) != 0) bltddat |= bltadatsh & bltbdatror & bltcdat;
 
 			status = BlitterState.LineB2;
 
-			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
-			return false;
+			return false;//always idle
 		}
 
 		private bool LineB2()
@@ -989,34 +970,33 @@ namespace Jammy.Core.Custom
 			status = BlitterState.LineD;
 
 			//if USEB is off, then it's -C-D, else if -BC-BD
-			if ((bltcon0 & (1u << 10)) == 0) return true;//B is off, keep going
+			if ((bltcon0 & (uint)BLTCON0.USEB) == 0) return true;//B is off, keep going
 
 			dma.ReadReg(DMASource.Blitter, bltbpt, DMA.BLTEN, Size.Word, ChipRegs.BLTBDAT);
+			bltbpt += bltbmod;
+
 			return false;
 		}
 
 		private bool LineD()
 		{
-			if ((bltcon0 & (1u << 10)) != 0)
-			{
-				int ror = (int)(bltcon1 >> 12);
-				mask = (ushort)((bltbdat >> ror) | (bltbdat << (16 - ror)));
-			}
-
 			status = BlitterState.LineEndOfWord;
 
 			//oddly, USEC must be checked, not USED
-			if ((bltcon0 & (1u << 9)) != 0 && (bltcon1 & (1u << 7)) == 0)
+			if ((bltcon0 & (uint)BLTCON0.USEC) != 0)
 			{
 				if (writeBit)
 				{
-					if (sing) writeBit = false;
-					dma.WriteChip(DMASource.Blitter, bltdpt, DMA.BLTEN, (ushort)bltddat, Size.Word);
+					if ((bltcon1 & (uint)BLTCON1.SING) != 0) writeBit = false;
+
+					if ((bltcon1 & (uint)BLTCON1.DOFF) == 0)
+						dma.WriteChip(DMASource.Blitter, bltdpt, DMA.BLTEN, (ushort)bltddat, Size.Word);
+					else
+						dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 					return false;
 				}
 			}
 
-			//dma.NeedsDMA(DMASource.Blitter, DMA.BLTEN);
 			return false;
 		}
 
@@ -1024,27 +1004,44 @@ namespace Jammy.Core.Custom
 		{
 			bltzero |= bltddat;
 
-			x1 -= dx;
-			if (x1 < 0)
+			if ((bltcon1 & (uint)BLTCON1.SUD) != 0)
 			{
-				x1 += dm;
+				if (!sign)
+				{
+					bltcpt += dmx;
+					writeBit = true;
+				}
+
 				x0 += sx;
-				if (x0 >= 16) {	x0 = 0;	bltcpt += 2; }
-				if (x0 < 0)	{ x0 = 15; bltcpt -= 2; }
+				if (x0 >= 16) { x0 = 0; bltcpt += 2; }
+				if (x0 < 0) { x0 = 15; bltcpt -= 2; }
 			}
-			y1 -= dy;
-			if (y1 < 0)
+			else
 			{
-				bltcpt += (uint)(bltcmod * sy);
-				y1 += dm;
+				if (!sign)
+				{
+					x0 += sy;
+					if (x0 >= 16) { x0 = 0; bltcpt += 2; }
+					if (x0 < 0) { x0 = 15; bltcpt -= 2; }
+				}
+
+				bltcpt += dmy;
 				writeBit = true;
 			}
 
-			bltcpt &= 0xfffffffe;
+			if ((bltcon0 & (uint)BLTCON0.USEA) != 0)
+			{
+				if (sign)
+					bltapt += bltbmod;
+				else
+					bltapt += bltamod;
+			}
+
+			sign = (short)bltapt < 0;
 
 			//first write goes to bltdpt, thereafter bltdpt = bltcpt
 			bltdpt = bltcpt;
-			
+
 			length--;
 			if (length != 0)
 				status = BlitterState.LineA;
@@ -1056,13 +1053,17 @@ namespace Jammy.Core.Custom
 
 		private bool LineEnd()
 		{
-			ushort dmacon = 1 << 14;
+			//put back the current shifts/sign bit
+			bltcon0 = (bltcon0 & 0x0fff) | (uint)(x0 << 12);
+			bltcon1 = (bltcon1 & 0x0fff) | (uint)(ror << 12);
+			bltcon1 &= (uint)~BLTCON1.SIGN;
+			if (sign) bltcon1 |= (uint)BLTCON1.SIGN;
 
-			//clear BZERO
+			//clear BZERO if necessary and disable BBUSY in DMACON
+			ushort dmacon = 1 << 14;
 			if (bltzero != 0)
 				dmacon |= 1 << 13;
 
-			//disable blitter busy in DMACON
 			dma.WriteDMACON(dmacon);
 
 			//write blitter interrupt bit to INTREQ, trigger blitter done
