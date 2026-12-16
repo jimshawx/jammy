@@ -440,12 +440,22 @@ namespace Jammy.Core.Custom
 			DOFF = 1<<7,
 			SIGN = 1<<6,
 
+			//line mode
 			SUD = 1<<4,
 			SUL = 1<<3,
 			AUL = 1<<2,
-
 			SING = 1<<1,
-			LINE = 1<<0
+
+			//blit mode
+			EFE = 1<<4,
+			IFE = 1<<3,
+			FCI = 1<<2,
+			DESC = 1<<1,
+
+			LINE = 1<<0,
+
+
+
 		}
 
 		//Read A if needed.
@@ -776,10 +786,11 @@ namespace Jammy.Core.Custom
 		{
 			uint mode = (bltcon1 >> 3) & 3;
 			//descending mode and one of the fill modes must be set
-			if (mode == 0 || (bltcon1 & (1 << 1)) == 0) return;
+			//if (mode == 0 || (bltcon1 & (1 << 1)) == 0) return;
+			if (mode == 0) return;
 
-			//hack: what to do if both EFE and IFE set? Let's choose IFE
-			if (mode == 3) mode = 1;
+			//hack: what to do if both EFE and IFE set? Let's choose EFE
+			if (mode == 3) mode = 2;
 
 			mode--;
 			mode |= (bltcon1 & (1 << 2))>>1;
@@ -795,10 +806,11 @@ namespace Jammy.Core.Custom
 		{
 			uint mode = (bltcon1 >> 3) & 3;
 			//descending mode and one of the fill modes must be set
-			if (mode ==0 || (bltcon1&(1<<1))==0) return;
+			//if (mode ==0 || (bltcon1&(1<<1))==0) return;
+			if (mode == 0) return;
 
-			//hack: what to do if both EFE and IFE set? Let's choose IFE
-			if (mode == 3) mode = 1;
+			//hack: what to do if both EFE and IFE set? Let's choose EFE
+			if (mode == 3) mode = 2;
 
 			//carry in
 			bool inside = (bltcon1&(1<<2))!=0;
