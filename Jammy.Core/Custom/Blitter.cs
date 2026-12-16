@@ -438,9 +438,10 @@ namespace Jammy.Core.Custom
 		private enum BLTCON1 : uint
 		{
 			DOFF = 1<<7,
-			SIGN = 1<<6,
 
 			//line mode
+			SIGN = 1<<6,
+			OVF = 1<<5,
 			SUD = 1<<4,
 			SUL = 1<<3,
 			AUL = 1<<2,
@@ -453,9 +454,6 @@ namespace Jammy.Core.Custom
 			DESC = 1<<1,
 
 			LINE = 1<<0,
-
-
-
 		}
 
 		//Read A if needed.
