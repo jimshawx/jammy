@@ -125,7 +125,7 @@ public sealed class ChipsetClock : IChipsetClock
 
 	public bool IsCopperWaitMatchBlocked()
 	{
-		return HorizontalPos >= DisplayHorizontal - 5;
+		return HorizontalPos >= DisplayHorizontal - 4;
 	}
 
 	public void Save(JArray obj)
