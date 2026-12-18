@@ -97,10 +97,11 @@ namespace Jammy.Core.Custom
 
 				if (status != CopperStatus.Retrace)
 				{
+					copPC = 0;
 					if (copjmp1 != 0)
-						copPC = cop1lc;
+						copPC |= cop1lc;
 					if (copjmp2 != 0)
-						copPC = cop2lc;
+						copPC |= cop2lc;
 					DebugCOPPC(copPC);
 					copjmp1 = copjmp2 = 0;
 					//status = CopperStatus.RunningWord1;
@@ -133,7 +134,7 @@ namespace Jammy.Core.Custom
 		{
 			dma.ClearWaitingForDMA(DMASource.Copper);
 
-			dma.NeedsDMA(DMASource.Copper, DMA.COPEN);
+			//dma.NeedsDMA(DMASource.Copper, DMA.COPEN);
 
 			//there's some weirdness when both are set, the registers get ORd together, can't see how that could be useful
 			copPC = 0;
@@ -152,6 +153,8 @@ namespace Jammy.Core.Custom
 			waitHMask = 0xff;
 			waitVMask = 0xff;
 			waitBlit = 0;
+
+			nextMOVEisNOOP = false;
 
 			if (copperDumping)
 				CopperDump();
