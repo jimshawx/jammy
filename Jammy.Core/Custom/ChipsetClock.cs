@@ -125,6 +125,7 @@ public sealed class ChipsetClock : IChipsetClock
 
 	public bool IsCopperWaitMatchBlocked()
 	{
+		//todo, should this be 1,2,3 or 4?
 		return HorizontalPos >= DisplayHorizontal - 4;
 	}
 
