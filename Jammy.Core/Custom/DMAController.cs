@@ -291,7 +291,7 @@ public class DMAController : IDMA
 
 	public void ClearWaitingForDMA(DMASource source)
 	{
-		if (activities[(int)source].Type != DMAActivityType.None)
+		if (activities[(int)source].Type != DMAActivityType.None && IsDMAEnabled(activities[(int)source].Priority))
 			logger.LogTrace($"DMA {source} still waiting!");
 		activities[(int)source].Type = DMAActivityType.None;
 	}
