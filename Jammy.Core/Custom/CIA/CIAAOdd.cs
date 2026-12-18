@@ -83,11 +83,6 @@ namespace Jammy.Core.Custom.CIA
 			}
 		}
 
-		public override bool IsMapped(uint address)
-		{
-			return base.IsMapped(address) && (address & 1) == 1;
-		}
-
 		public override void Reset()
 		{
 			base.Reset();

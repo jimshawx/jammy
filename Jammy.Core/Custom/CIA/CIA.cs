@@ -201,18 +201,6 @@ namespace Jammy.Core.Custom.CIA
 			icrr = 0;
 		}
 
-		private readonly MemoryRange memoryRange = new MemoryRange(0xbf0000, 0x10000);
-
-		public virtual bool IsMapped(uint address)
-		{
-			return (address >> 16) == 0xbf;
-		}
-
-		public List<MemoryRange> MappedRange()
-		{
-			return new List<MemoryRange> {memoryRange};
-		}
-
 		protected byte GetReg(uint address, Size size)
 		{
 			if (size != Size.Byte)
@@ -282,7 +270,7 @@ namespace Jammy.Core.Custom.CIA
 
 				case CIA.TAHI:
 					timerAreset = (ushort)((timerAreset & 0x00ffu) | (value << 8));
-					if (((regs[CIA.CRA] & (uint)CR.START) == 0) || ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0))
+					if (/*((regs[CIA.CRA] & (uint)CR.START) == 0) ||*/ ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0))
 					{
 						timerA = timerAreset;
 						regs[CIA.CRA] |= (uint)CR.START; //start the timer
@@ -296,7 +284,7 @@ namespace Jammy.Core.Custom.CIA
 
 				case CIA.TBHI:
 					timerBreset = (ushort)((timerBreset & 0x00ffu) | (value << 8));
-					if (((regs[CIA.CRB] & (uint)CR.START) == 0) || ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0))
+					if (/*((regs[CIA.CRB] & (uint)CR.START) == 0) ||*/ ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0))
 					{
 						timerB = timerBreset;
 						regs[CIA.CRB] |= (uint)CR.START;//start the timer
@@ -454,10 +442,9 @@ namespace Jammy.Core.Custom.CIA
 
 		public bool IsMapped(uint address)
 		{
-			return address >> 16 == 0xbf;
+			return (address & 0xe00000) == 0xa00000;
 		}
 
-		//readonly MemoryRange memoryRange = new MemoryRange(0xbf0000, 0x10000);
 		readonly MemoryRange memoryRange = new MemoryRange(0xa00000, 0x200000);
 		public List<MemoryRange> MappedRange()
 		{
@@ -472,10 +459,12 @@ namespace Jammy.Core.Custom.CIA
 												(Read(insaddr, address + 2, Size.Byte) << 8) |
 												Read(insaddr, address + 3, Size.Byte);
 
-			if ((address & 1) != 0)
+			if ((address & 0x1001) == 1)
 				return ciaa.Read(insaddr, address);
-			else
+			else if ((address & 0x2001) == 0)
 				return ciab.Read(insaddr, address);
+
+			return 0;
 		}
 
 		public override void Write(uint insaddr, uint address, uint value, Size size)
@@ -489,9 +478,9 @@ namespace Jammy.Core.Custom.CIA
 									return;
 									}
 
-			if ((address & 1) != 0)
+			if ((address & 0x1001) == 1)
 				ciaa.Write(insaddr, address, (byte)value);
-			else
+			else if ((address & 0x2001) == 0)
 				ciab.Write(insaddr, address, (byte)value);
 		}
 

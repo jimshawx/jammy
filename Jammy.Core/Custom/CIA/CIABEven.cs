@@ -2,7 +2,6 @@
 using Jammy.Core.Persistence;
 using Jammy.Core.Types;
 using Jammy.Core.Types.Types;
-using Jammy.Extensions.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
@@ -74,11 +73,6 @@ namespace Jammy.Core.Custom.CIA
 			base.Reset();
 			regs[PRA] = 0x8c;
 			divisor = 0;
-		}
-
-		public override bool IsMapped(uint address)
-		{
-			return base.IsMapped(address) && (address & 1) == 0;
 		}
 
 		public override uint ReadByte(uint insaddr, uint address)
