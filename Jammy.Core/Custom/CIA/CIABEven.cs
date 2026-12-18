@@ -118,8 +118,8 @@ namespace Jammy.Core.Custom.CIA
 
 			base.Write(reg, value);
 
-			if (reg == ICR)// && (value & 3) != 0)
-				logger.LogTrace($"CIAB ICR Write @ {insaddr:X8} {regs[CIA.ICR]:X8} {regs[CIA.ICR].ToBin(8)}");
+			//if (reg == ICR)// && (value & 3) != 0)
+			//	logger.LogTrace($"CIAB ICR Write @ {insaddr:X8} {regs[CIA.ICR]:X8} {regs[CIA.ICR].ToBin(8)}");
 		}
 
 		public static List<string> GetCribSheet()
