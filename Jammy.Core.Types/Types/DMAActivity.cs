@@ -26,9 +26,9 @@ namespace Jammy.Core.Types.Types
 	public enum DMASource
 	{
 		Agnus,
+		Paula,
 		Copper,
 		Blitter,
-		Paula,
 
 		//needs to be last
 		CPU,

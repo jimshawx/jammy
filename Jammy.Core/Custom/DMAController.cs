@@ -195,6 +195,14 @@ public class DMAController : IDMA
 			}
 		}
 
+		// Paula
+		act = activities[(int)DMASource.Paula];
+		if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
+		{
+			slotTaken = act;
+			goto executeDMA;
+		}
+
 		// Copper
 		act = activities[(int)DMASource.Copper];
 		if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
@@ -229,14 +237,6 @@ public class DMAController : IDMA
 					goto executeDMA;
 				}
 			}
-		}
-
-		// Paula
-		act = activities[(int)DMASource.Paula];
-		if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
-		{
-			slotTaken = act;
-			goto executeDMA;
 		}
 
 	checkCPU:
