@@ -6,7 +6,7 @@
 
   <ItemGroup>
 	<PackageReference Include="Jint" Version="4.17.0" />
-	<PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.14" />
+	<PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
