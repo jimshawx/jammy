@@ -65,10 +65,10 @@ namespace Jammy.Core.Custom.Audio
 			const int DMA_START = 1;
 			switch (clock.HorizontalPos)
 			{
-				case DMA_START + 0x0C: if (ch[0].dma_pending) TriggerDMA(0, ChipRegs.AUD0DAT, DMA.AUD0EN); break;
-				case DMA_START + 0x0E: if (ch[1].dma_pending) TriggerDMA(1, ChipRegs.AUD1DAT, DMA.AUD1EN); break;
-				case DMA_START + 0x10: if (ch[2].dma_pending) TriggerDMA(2, ChipRegs.AUD2DAT, DMA.AUD2EN); break;
-				case DMA_START + 0x12: if (ch[3].dma_pending) TriggerDMA(3, ChipRegs.AUD3DAT, DMA.AUD3EN); break;
+				case DMA_START + 0x0C: DoAudioDMA(0, ChipRegs.AUD0DAT, DMA.AUD0EN); break;
+				case DMA_START + 0x0E: DoAudioDMA(1, ChipRegs.AUD1DAT, DMA.AUD1EN); break;
+				case DMA_START + 0x10: DoAudioDMA(2, ChipRegs.AUD2DAT, DMA.AUD2EN); break;
+				case DMA_START + 0x12: DoAudioDMA(3, ChipRegs.AUD3DAT, DMA.AUD3EN); break;
 			}
 
 			//sample audper for hardware mix
@@ -91,12 +91,18 @@ namespace Jammy.Core.Custom.Audio
 			lastMod = 0;
 		}
 
-		private void TriggerDMA(int channel, uint reg, DMA dmabit)
+		private void DoAudioDMA(int channel, uint reg, DMA dmabit)
 		{
-			if (IsDMAEnabled(channel))
+			if (ch[channel].dma_pending && IsDMAEnabled(channel))
 			{	
 				dma.ReadReg(DMASource.Paula, ch[channel].working_audlc, dmabit, Size.Word, reg);
 				ch[channel].working_audlc += 2;
+				ch[channel].working_audlen--;
+				if (ch[channel].working_audlen == 0)
+				{
+					ch[channel].working_audlen = ch[channel].audlen;
+					ch[channel].working_audlc = ch[channel].audlc;
+				}
 			}
 			ch[channel].dma_pending = false;
 		}
@@ -224,9 +230,15 @@ namespace Jammy.Core.Custom.Audio
 		{
 			dmacon = v;
 
-			for (int c = 0; c < 4; c++)
-				if (ch[c].state == AudioState._000 && IsDMAEnabled(c))
-					ch[c].state = AudioState._001;
+			for (int channel = 0; channel < 4; channel++)
+				if (ch[channel].state == AudioState._000 && IsDMAEnabled(channel))
+				{
+					ch[channel].working_audlen = ch[channel].audlen;
+					ch[channel].working_audper = ch[channel].audper;
+					ch[channel].working_audlc = ch[channel].audlc;
+					ch[channel].dma_pending = true;
+					ch[channel].state = AudioState._001;
+				}
 		}
 
 		public void WriteINTREQ(ushort v)
@@ -277,13 +289,7 @@ namespace Jammy.Core.Custom.Audio
 				case AudioState._000:
 					if (!IsDMAEnabled(channel) && !IsIRQPending(channel))
 					{
-						ch[channel].working_audper = ch[channel].audper;
-						ch[channel].working_audlen = ch[channel].audlen;
-						ch[channel].working_audlc = ch[channel].audlc;
-						ch[channel].working_auddat = ch[channel].auddat;
-
 						interrupt.AssertInterrupt(intr[channel]);
-
 						ch[channel].state = AudioState._010;
 					}
 					break;
@@ -295,19 +301,10 @@ namespace Jammy.Core.Custom.Audio
 					}
 					else
 					{
-						interrupt.AssertInterrupt(intr[channel]);
-
-						if (ch[channel].working_audlen != 1)
-						{ 
+						if (ch[channel].working_audlen != 0)
 							ch[channel].working_audlen--;
-						}
-						else
-						{
-							ch[channel].working_audper = ch[channel].audper;
-							ch[channel].working_audlen = ch[channel].audlen;
-							ch[channel].working_audlc = ch[channel].audlc;
-							ch[channel].working_auddat = ch[channel].auddat;
-						}
+
+						interrupt.AssertInterrupt(intr[channel]);
 
 						ch[channel].state = AudioState._101;
 					}
@@ -319,10 +316,8 @@ namespace Jammy.Core.Custom.Audio
 						ch[channel].state = AudioState._000;
 					}
 					else
-					{ 
+					{
 						ch[channel].working_audper = ch[channel].audper;
-						ch[channel].working_audlen = ch[channel].audlen;
-						ch[channel].working_audlc = ch[channel].audlc;
 						ch[channel].working_auddat = ch[channel].auddat;
 
 						ch[channel].state = AudioState._010;
@@ -331,18 +326,6 @@ namespace Jammy.Core.Custom.Audio
 
 				case AudioState._010:
 				case AudioState._011:
-					if (IsDMAEnabled(channel))
-					{ 
-						if (ch[channel].working_audlen == 1)
-						{ 
-							ch[channel].working_audlen = ch[channel].audlen;
-							ch[channel].working_audlc = ch[channel].audlc;
-						}
-						else
-						{
-							ch[channel].working_audlen--;
-						}
-					}
 					break;
 			}
 		}
