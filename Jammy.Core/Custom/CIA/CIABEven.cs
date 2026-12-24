@@ -110,7 +110,7 @@ namespace Jammy.Core.Custom.CIA
 			//if (reg == ICR && (value&3)!=0)
 			//	logger.LogTrace($"CIAB ICR Write @ {insaddr:X8} {value:X8} {value.ToBin(8)}");
 
-			base.Write(reg, value);
+			base.Write(insaddr, reg, value);
 
 			//if (reg == ICR)// && (value & 3) != 0)
 			//	logger.LogTrace($"CIAB ICR Write @ {insaddr:X8} {regs[CIA.ICR]:X8} {regs[CIA.ICR].ToBin(8)}");

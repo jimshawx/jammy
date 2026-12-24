@@ -112,8 +112,9 @@ namespace Jammy.Core.Custom.CIA
 					//one shot mode?
 					if ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0)
 						regs[CIA.CRA] &= ~(uint)CR.START;
-					else
-						timerA = timerAreset;
+
+					//reset the timer
+					timerA = timerAreset;
 
 					//INMODE == 2, Timer B ticks when Timer A underflows
 					if (((regs[CIA.CRB] >> 5) & 3) == 2)
@@ -143,8 +144,9 @@ namespace Jammy.Core.Custom.CIA
 					//one shot mode?
 					if ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0)
 						regs[CIA.CRB] &= ~(uint)CR.START;
-					else
-						timerB = timerBreset;
+
+					//reset the timer
+					timerB = timerBreset;
 				}
 			}
 		}
@@ -256,7 +258,7 @@ namespace Jammy.Core.Custom.CIA
 
 		public abstract void WriteByte(uint insaddr, uint address, uint value);
 
-		protected void Write(byte reg, uint value)
+		protected void Write(uint insaddr, byte reg, uint value)
 		{
 			switch (reg)
 			{
@@ -508,6 +510,7 @@ namespace Jammy.Core.Custom.CIA
 		private uint pendingAddress;
 		private uint pendingValue;
 		private Size pendingSize;
+		private uint pendingInsaddr;
 
 		public ContendedCIAMemory(ICIAAOdd ciaa, ICIABEven ciab) : base(ciaa, ciab)
 		{
@@ -517,6 +520,7 @@ namespace Jammy.Core.Custom.CIA
 		{
 			pendingAddress = address;
 			pendingSize = size;
+			pendingInsaddr = insaddr;
 			pending = CIAPending.Read;
 
 			return ImmediateRead(insaddr, address, size);
@@ -527,6 +531,7 @@ namespace Jammy.Core.Custom.CIA
 			pendingAddress = address;
 			pendingValue = value;
 			pendingSize = size;
+			pendingInsaddr = insaddr;
 			pending = CIAPending.Write;
 		}
 
@@ -543,7 +548,7 @@ namespace Jammy.Core.Custom.CIA
 			}
 			else if (pending == CIAPending.Write)
 			{
-				ImmediateWrite(0, pendingAddress, pendingValue, pendingSize);
+				ImmediateWrite(pendingInsaddr, pendingAddress, pendingValue, pendingSize);
 			}
 			pending = CIAPending.None;
 		}

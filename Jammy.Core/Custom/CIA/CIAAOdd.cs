@@ -135,16 +135,16 @@ namespace Jammy.Core.Custom.CIA
 				diskDrives.WritePRA(insaddr, (byte)value);
 				mouse.WritePRA(insaddr, (byte)value);
 				kickstartROM.SetMirror((value & 1) != 0);
-				base.Write(reg, value);
+				base.Write(insaddr, reg, value);
 			}
 			else if (reg == CRA)
 			{
 				keyboard.WriteCRA(insaddr, (byte)value);
-				base.Write(reg, value);
+				base.Write(insaddr, reg, value);
 			}
 			else
 			{
-				base.Write(reg, value);
+				base.Write(insaddr, reg, value);
 			}
 
 			//if (reg != CIA.TBLO && reg != CIA.TBHI && reg != CIA.TODLO && reg != CIA.TODMID && reg != CIA.TODHI)
