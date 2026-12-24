@@ -547,7 +547,7 @@ namespace Jammy.Core.Custom.Audio
 		}
 
 		private bool filter = false;
-		private bool raw = true;
+		private bool raw = false;
 
 		private double a1, a2, a3, b1, b2;
 		private double a0;
