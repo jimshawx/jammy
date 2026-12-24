@@ -275,7 +275,8 @@ namespace Jammy.Core.Custom.CIA
 					if (((regs[CIA.CRA] & (uint)CR.START) == 0) || ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0))
 					{
 						timerA = timerAreset;
-						regs[CIA.CRA] |= (uint)CR.START; //start the timer
+						if ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0)
+							regs[CIA.CRA] |= (uint)CR.START; //start the timer
 						timerAlen = timerA;
 						timerAstart = clock.Tick;
 					}
@@ -289,7 +290,8 @@ namespace Jammy.Core.Custom.CIA
 					if (((regs[CIA.CRB] & (uint)CR.START) == 0) || ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0))
 					{
 						timerB = timerBreset;
-						regs[CIA.CRB] |= (uint)CR.START;//start the timer
+						if ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0)
+							regs[CIA.CRB] |= (uint)CR.START;//start the timer
 						timerBlen = timerB;
 						timerBstart = clock.Tick;
 					}
