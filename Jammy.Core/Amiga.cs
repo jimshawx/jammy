@@ -30,7 +30,6 @@ namespace Jammy.Core
 		private readonly IDMA dma;
 		private readonly IZorro2 zorro2;
 		private readonly IZorro3 zorro3;
-		private readonly ICPUClock cpuClock;
 		private readonly IChipsetDebugger debugger;
 		private readonly IBreakpointCollection breakpointCollection;
 		private readonly IPersistenceManager persistenceManager;
@@ -56,7 +55,7 @@ namespace Jammy.Core
 			IDiskDrives diskDrives, IMouse mouse, IDiskController diskController,
 			ISerial serial, IMotherboard motherboard, IAgnus agnus, IDenise denise, IChipsetClock clock, IDMA dma,
 			IAkiko akiko, IZorro2 zorro2, IZorro3 zorro3,
-			IPSUClock psuClock, ICPUClock cpuClock, IChipsetDebugger debugger,
+			IPSUClock psuClock, IChipsetDebugger debugger,
 			IBreakpointCollection breakpointCollection, IPersistenceManager statePersister,
 			IKickstartROM kickstart, ICIAMemory ciaMemory, IOptions<EmulationSettings> settings, ILogger<Amiga> logger)
 		{
@@ -70,7 +69,6 @@ namespace Jammy.Core
 			this.dma = dma;
 			this.zorro2 = zorro2;
 			this.zorro3 = zorro3;
-			this.cpuClock = cpuClock;
 			this.debugger = debugger;
 			this.breakpointCollection = breakpointCollection;
 			this.persistenceManager = statePersister;
@@ -128,7 +126,6 @@ namespace Jammy.Core
 			emulations.Add(ciaa);
 			emulations.Add(ciab);
 			emulations.Add(psuClock);
-			emulations.Add(cpuClock);
 			emulations.Add(denise);
 			emulations.Add(akiko);
 
