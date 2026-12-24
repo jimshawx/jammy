@@ -272,7 +272,7 @@ namespace Jammy.Core.Custom.CIA
 
 				case CIA.TAHI:
 					timerAreset = (ushort)((timerAreset & 0x00ffu) | (value << 8));
-					if (/*((regs[CIA.CRA] & (uint)CR.START) == 0) ||*/ ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0))
+					if (((regs[CIA.CRA] & (uint)CR.START) == 0) || ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0))
 					{
 						timerA = timerAreset;
 						regs[CIA.CRA] |= (uint)CR.START; //start the timer
@@ -286,7 +286,7 @@ namespace Jammy.Core.Custom.CIA
 
 				case CIA.TBHI:
 					timerBreset = (ushort)((timerBreset & 0x00ffu) | (value << 8));
-					if (/*((regs[CIA.CRB] & (uint)CR.START) == 0) ||*/ ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0))
+					if (((regs[CIA.CRB] & (uint)CR.START) == 0) || ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0))
 					{
 						timerB = timerBreset;
 						regs[CIA.CRB] |= (uint)CR.START;//start the timer
