@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 /*
 	Copyright 2020-2024 James Shaw. All Rights Reserved.
@@ -13,7 +14,7 @@ using System.Linq;
 
 namespace Jammy.Core.Custom;
 
-public class DMAController : IDMA
+public sealed class DMAController : IDMA
 {
 	private readonly IChipsetDebugger debugger;
 	private IAudio audio;
@@ -69,105 +70,6 @@ public class DMAController : IDMA
 	}
 
 	private int blitHogCount = 0;
-
-	/*
-	public DMAActivity TriggerHighestPriorityDMA()
-	{
-		DMAActivity slotTaken = null;
-
-		//check if ANY DMA is enabled
-		if (((DMA)dmacon & DMA.DMAEN) == DMA.DMAEN)
-		{
-			bool blitHog = ((DMA)dmacon & DMA.BLTPRI) == DMA.BLTPRI;
-
-			for (int i = 0; i < (int)DMASource.NumDMASources-1; i++)
-			{
-				if (activities[i].Type == DMAActivityType.None)
-				{
-					//if no DMA required, continue
-					continue;
-				}
-				else if ((activities[i].Priority & (DMA)dmacon) != 0)
-				{
-					//check this DMA channel is enabled and the DMA slot hasn't been taken
-					slotTaken = activities[i];
-
-					var src = (DMASource)i;
-					switch (src)
-					{
-						case DMASource.Copper:
-							if (!chipsetClock.IsCopperSlot())
-								slotTaken = null;
-							break;
-
-						case DMASource.Blitter:
-							if (blitHog)
-							{
-								blitHogCount = 0;
-							}
-							else
-							{
-								blitHogCount++;
-								if (blitHogCount > 3)
-								{
-									slotTaken = null;
-									blitHogCount = 0;
-								}
-							}
-							break;
-
-						case DMASource.Agnus:
-							//Agnus can only use odd-numbered slots EXCEPT when it's doing bitplane DMA
-							//that requires even slots too (e.g. low-res > 4bpp, hi-res > 2bpp, sh-res)
-
-							////if it's even, it can't be used
-							//if (chipsetClock.IsOddSlot())
-							//{
-							//	//EXCEPT when BR is set and it's bitplane DMA
-							//	if (!slotTaken.BR || slotTaken.Priority != DMA.BPLEN)
-							//		slotTaken = null;
-							//}
-
-							//bitplane DMA always works
-							if (slotTaken.Priority == DMA.BPLEN)
-								break;
-
-							//other DMA only works on even slots
-							if (!chipsetClock.IsAgnusSlot())
-								slotTaken = null;
-
-							break;
-
-						case DMASource.Paula:
-							//Paula DMA always works
-							break;
-					}
-				}
-				if (slotTaken != null)
-					break;
-			}
-		}
-		else
-		{
-			//it could still be memory refresh, even if DMA is disabled : Source = Agnus, Priority = DMAEN
-			var agnusActivity = activities[(int)DMASource.Agnus];
-			if (agnusActivity.Type == DMAActivityType.Consume && agnusActivity.Priority == (DMA)DMA.DMAEN)
-				slotTaken = agnusActivity;
-		}
-
-		lastDMASlot = slotTaken;
-
-		if (slotTaken == null)
-		{
-			debugger.SetDMAActivity(null);
-			return null;
-		}
-
-		//DMA required, execute the transaction
-		ExecuteDMATransfer(slotTaken);
-		return slotTaken;
-	}
-	*/
 
 	public DMAActivity TriggerHighestPriorityDMA()
 	{
@@ -263,6 +165,7 @@ public class DMAController : IDMA
 	}
 
 	private DMAActivity lastDMASlot = null;
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public bool LastDMASlotWasUsedByChipset()
 	{
 		return lastDMASlot != null;
@@ -273,17 +176,20 @@ public class DMAController : IDMA
 		lastDMASlot = null;
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public void ExecuteCPUDMASlot()
 	{
 		ExecuteDMATransfer(activities[(int)DMASource.CPU]);
 		blitHogCount = 0;//cpu got the bus, reset the hog count
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public bool IsCPUDMARequestAWrite()
 	{
 		return activities[(int)DMASource.CPU].Type == DMAActivityType.WriteCPU;
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public bool IsWaitingForDMA(DMASource source)
 	{
 		return activities[(int)source].Type != DMAActivityType.None;
@@ -296,6 +202,7 @@ public class DMAController : IDMA
 		activities[(int)source].Type = DMAActivityType.None;
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public void SetCPUWaitingForDMA()
 	{
 		activities[(int)DMASource.CPU].Priority = 0;
