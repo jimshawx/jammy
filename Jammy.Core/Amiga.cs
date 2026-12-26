@@ -22,21 +22,32 @@ namespace Jammy.Core
 	public class Amiga : IAmiga, IDebugKeys
 	{
 		private readonly ICPU cpu;
+		private readonly IKeyboard keyboard;
 		private readonly IBlitter blitter;
 		private readonly ICopper copper;
+		private readonly IAudio audio;
+		private readonly IDiskDrives diskDrives;
+		private readonly IMouse mouse;
+		private readonly ISerial serial;
 		private readonly IAgnus agnus;
 		private readonly IDenise denise;
 		private readonly IChipsetClock clock;
 		private readonly IDMA dma;
+		private readonly IAkiko akiko;
 		private readonly IZorro2 zorro2;
 		private readonly IZorro3 zorro3;
+		private readonly IPSUClock psuClock;
 		private readonly IChipsetDebugger debugger;
 		private readonly IBreakpointCollection breakpointCollection;
 		private readonly IPersistenceManager persistenceManager;
 		private readonly IKickstartROM kickstart;
 		private readonly ICIAMemory ciaMemory;
 		private readonly ILogger logger;
+		private readonly IInterrupt interrupt;
 		private readonly IDebugMemoryMapper memoryMapper;
+		private readonly ICIAAOdd ciaa;
+		private readonly ICIABEven ciab;
+		private readonly IChips chips;
 		private readonly EmulationSettings settings;
 
 		private static EmulationMode emulationMode = EmulationMode.Stopped;
@@ -59,16 +70,27 @@ namespace Jammy.Core
 			IBreakpointCollection breakpointCollection, IPersistenceManager statePersister,
 			IKickstartROM kickstart, ICIAMemory ciaMemory, IOptions<EmulationSettings> settings, ILogger<Amiga> logger)
 		{
+			this.interrupt = interrupt;
 			this.memoryMapper = memoryMapper;
+			this.ciaa = ciaa;
+			this.ciab = ciab;
+			this.chips = chips;
 			this.cpu = cpu;
+			this.keyboard = keyboard;
 			this.blitter = blitter;
 			this.copper = copper;
+			this.audio = audio;
+			this.diskDrives = diskDrives;
+			this.mouse = mouse;
+			this.serial = serial;
 			this.agnus = agnus;
 			this.denise = denise;
 			this.clock = clock;
 			this.dma = dma;
+			this.akiko = akiko;
 			this.zorro2 = zorro2;
 			this.zorro3 = zorro3;
+			this.psuClock = psuClock;
 			this.debugger = debugger;
 			this.breakpointCollection = breakpointCollection;
 			this.persistenceManager = statePersister;
@@ -171,8 +193,25 @@ namespace Jammy.Core
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private void RunAllEmulations()
 		{
-			for (int i = 0; i < emulations.Count; i++)
-				emulations[i].Emulate();
+			//for (int i = 0; i < emulations.Count; i++)
+			//	emulations[i].Emulate();
+
+			diskDrives.Emulate();
+			mouse.Emulate();
+			keyboard.Emulate();
+			agnus.Emulate();
+			chips.Emulate();
+			copper.Emulate();
+			blitter.Emulate();
+			audio.Emulate();
+			serial.Emulate();
+			debugger.Emulate();
+			//interrupt.Emulate();
+			ciaa.Emulate();
+			ciab.Emulate();
+			psuClock.Emulate();
+			denise.Emulate();
+			akiko.Emulate();
 		}
 
 		//this is run by Agnus immediately after a Contended read/write (Chip RAM, Trapdoor RAM, Chip Reg)
