@@ -86,11 +86,16 @@ public sealed class DMAController : IDMA
 		}
 		else if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
 		{
+			if (act.Priority == DMA.DSKEN)
+			{
+				slotTaken = act;
+				goto executeDMA;
+			}
 			//Agnus can only use odd-numbered slots EXCEPT when it's doing bitplane DMA
 			//that requires even slots too (e.g. low-res > 4bpp, hi-res > 2bpp, sh-res)
 			//bitplane DMA always works
 			//other DMA only works on even slots
-			if (act.Priority == DMA.BPLEN || chipsetClock.IsAgnusSlot())
+			else if (act.Priority == DMA.BPLEN || chipsetClock.IsAgnusSlot())
 			{
 				slotTaken = act;
 				goto executeDMA;
