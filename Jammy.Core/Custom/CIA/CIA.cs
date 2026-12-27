@@ -107,11 +107,13 @@ namespace Jammy.Core.Custom.CIA
 							AssertICR(ICRB.SERIAL);
 					}
 
-					//logger.LogTrace($"Timer A stop {((clock.Tick - timerAstart) * 2) / 10} {timerAlen}");
+					//logger.LogTrace($"STOP  CIA{cia} TIMER A {clock} {((clock.Tick - timerAstart) * 2) / 10} {timerAlen}");
 
 					//one shot mode?
 					if ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0)
 						regs[CIA.CRA] &= ~(uint)CR.START;
+					//else
+					//	logger.LogTrace("RESTART");
 
 					//reset the timer
 					timerA = timerAreset;
@@ -139,11 +141,13 @@ namespace Jammy.Core.Custom.CIA
 				{
 					AssertICR(ICRB.TIMERB);
 
-					//logger.LogTrace($"Timer B stop {((clock.Tick - timerBstart) * 2)/10} {timerBlen}");
+					//logger.LogTrace($"STOP  CIA{cia} TIMER B {clock} {((clock.Tick - timerBstart) * 2) / 10} {timerBlen}");
 
 					//one shot mode?
 					if ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0)
 						regs[CIA.CRB] &= ~(uint)CR.START;
+					//else
+					//	logger.LogTrace("RESTART");
 
 					//reset the timer
 					timerB = timerBreset;
@@ -179,8 +183,9 @@ namespace Jammy.Core.Custom.CIA
 
 		private void AssertInterrupt()
 		{
-			//if there are any unmasked bits in ICRR then the Paula INTREQ will be set, otherwise it'll be cleared
-			interrupt.AssertInterrupt(interruptLevel, (icrr & regs[CIA.ICR] & 0x7f) != 0);
+			//if there are any unmasked bits in ICRR then the Paula INTREQ will be set
+			if ((icrr & regs[CIA.ICR] & 0x7f) != 0)
+				interrupt.AssertInterrupt(interruptLevel);
 		}
 
 		public virtual void Reset()
@@ -276,7 +281,10 @@ namespace Jammy.Core.Custom.CIA
 					{
 						timerA = timerAreset;
 						if ((regs[CIA.CRA] & (uint)CR.RUNMODE) != 0)
+						{ 
 							regs[CIA.CRA] |= (uint)CR.START; //start the timer
+							//logger.LogTrace($"START CIA{cia} TIMER A {timerA} {clock}");
+						}
 						timerAlen = timerA;
 						timerAstart = clock.Tick;
 					}
@@ -291,7 +299,10 @@ namespace Jammy.Core.Custom.CIA
 					{
 						timerB = timerBreset;
 						if ((regs[CIA.CRB] & (uint)CR.RUNMODE) != 0)
+						{ 
 							regs[CIA.CRB] |= (uint)CR.START;//start the timer
+							//logger.LogTrace($"START CIA{cia} TIMER B {timerA} {clock}");
+						}
 						timerBlen = timerB;
 						timerBstart = clock.Tick;
 					}
