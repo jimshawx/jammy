@@ -18,11 +18,11 @@ namespace Jammy.Core.Floppy
 		public uint side;
 
 		[Persist]
-		public int indexCounter;
+		public int trackBitIndex;
 		[Persist]
 		public int stateCounter;
 		[Persist]
-		public DiskDrives.DriveState state;
+		public int trackBitsTime;
 
 		public PRB DSKSEL;
 
@@ -38,9 +38,9 @@ namespace Jammy.Core.Floppy
 
 		public void Reset()
 		{
-			state = DiskDrives.DriveState.Idle;
+			//state = DiskDrives.DriveState.Idle;
 			stateCounter = 10;
-			indexCounter = 0;
+			trackBitIndex = 0;
 
 			motor = false;
 			track = 0;
