@@ -1475,12 +1475,24 @@ end loop
 	private void EndDeniseLine()
 	{
 		//cosmetics, draw some right border
-		int q = 0;
+
+		//todo: if there are any sprites overlapping the right edge should keep processing...
+
 		for (int i = 0; i < RIGHT_BORDER; i++)
 		{
 			for (int p = 0; p < pixelLoop; p++)
 				RunDeniseTick(p);
 		}
+
+		//...otherwise run a few cck, and just copy the pixels
+		//for (int i = 0; i < 4; i++)
+		//for (int p = 0; p < pixelLoop; p++)
+		//	RunDeniseTick(p);
+
+		//int pix = screen[dptr-1];
+		//Array.Fill(screen, pix, dptr, (RIGHT_BORDER-4)*2);
+		//todo: fix-up dptr here
+
 		//this should be a no-op
 		//System.Diagnostics.Debug.Assert(SCREEN_WIDTH - (dptr - lineStart) == 0);
 		dptr += SCREEN_WIDTH - (dptr - lineStart);
