@@ -63,7 +63,7 @@ namespace Jammy.Core.Floppy
 
 		private int diskInterruptPending = -1;
 
-		private bool verbose = false;
+		private bool verbose = true;
 		public void DebugKeyUp(int obj) { }
 		public void DebugKeyDown(int obj)
 		{
@@ -168,11 +168,20 @@ namespace Jammy.Core.Floppy
 								ciab.FlagInterrupt();
 								trackStart = clock.Tick;
 								//get the next version of this track
-								trackCache[i].PrimeTrackData(true);
+								if (settings.FloppySpeed == FloppySpeed.CycleExact)
+									trackCache[i].PrimeTrackData(true);
 							}
 						}
 					}
 				}
+			}
+
+			const int DMA_START = 1;
+			switch (clock.HorizontalPos)
+			{
+				case DMA_START + 0x06: DoDMA(); break;
+				case DMA_START + 0x08: DoDMA(); break;
+				case DMA_START + 0x0A: DoDMA(); break;
 			}
 
 			if (diskInterruptPending != -1)
@@ -184,20 +193,29 @@ namespace Jammy.Core.Floppy
 					if (verbose)
 						logger.LogTrace("DSKBLK");
 					diskInterruptPending = -1;
+					runningDMA = DiskTransferState.Idle;
 				}
 			}
 		}
 
+		[Persist]
 		private ulong dmaFifo;
+		[Persist]
 		private int dmaFifoValid;
 
+		[Persist]
 		private ushort dmaBits;
+		[Persist]
 		private int dmaBitCount;
 
+		[Persist]
 		private bool runningFifo;
+
+		private List<Tuple<ushort, uint>> dmalog = new List<Tuple<ushort, uint>>();
 
 		private void clearFifo()
 		{
+			dmalog.Clear();
 			runningFifo = false;
 			dmaBitCount = 0;
 			dmaBits = 0;
@@ -210,12 +228,12 @@ namespace Jammy.Core.Floppy
 			dmaFifo = (dmaFifo << 16) | dmaBits;
 			//shuffle the fifo valid bits and mark the new bits as valid
 			dmaFifoValid = (dmaFifoValid<<1)|1;
-			if (synced && (dmaFifoValid & 8) != 0)
+			if (synced && dmaFifoValid > 7 && dma.IsDMAEnabled(DMA.DSKEN))
 			{ 
 				if (verbose)
 					logger.LogTrace($"FIFO overflow dma:{runningDMA} fifo:{runningFifo}");
-				dmaFifoValid &= 7;
 			}
+			dmaFifoValid &= 7;
 		}
 
 		private void clockDrive(int i)
@@ -237,7 +255,6 @@ namespace Jammy.Core.Floppy
 
 				if (dmaBits == dsksync)
 				{
-					dmalog.Clear();
 					interrupt.AssertInterrupt(Types.Interrupt.DSKSYNC);
 					if (!synced)
 					{
@@ -257,7 +274,7 @@ namespace Jammy.Core.Floppy
 				trackCache[i].Reset();
 			}
 			diskInterruptPending = -1;
-			runningDMA = false;
+			runningDMA = DiskTransferState.Idle;
 			adkcon = 0;
 			upcomingDiskDMA = -1;
 			pra = PRA.MASK;
@@ -403,12 +420,18 @@ namespace Jammy.Core.Floppy
 			}
 		}
 
+		private enum DiskTransferState
+		{
+			Idle,
+			Reading,
+			Writing
+		}
+
 		private int upcomingDiskDMA = -1;
 		[Persist]
-		private bool runningDMA = false;
+		private DiskTransferState runningDMA;
 		[Persist]
 		private bool synced = false;
-		private uint lastTick = 0;
 		private uint dmaReqStart = 0;
 
 		public void Write(uint insaddr, uint address, ushort value)
@@ -429,120 +452,8 @@ namespace Jammy.Core.Floppy
 					break;
 				case ChipRegs.DSKLEN:
 					dsklen = value;
-
-					//logger.LogTrace($"DSKLEN {dsklen:X4} @ {insaddr:X8}");
-
-					if (value == 0)
-					{
-						//interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
-						//writing 0 to DSKLEN stops any in-progress DMA
-						//and doesn't trigger an interrupt
-						diskInterruptPending = -1;
-						upcomingDiskDMA = -1;
-						runningDMA = false;
-						clearFifo();
-						break;
-					}
-
-					//turn OFF disk DMA
-					if (dsklen == 0x4000)
-					{
-						upcomingDiskDMA = -1;
-						break;
-					}
-
-					//haven't started setting up disk DMA
-					if (upcomingDiskDMA == 0)
-					{
-						break;
-					}
-
-					//first DMA enabled write
-					if (upcomingDiskDMA == -1)
-					{
-						upcomingDiskDMA = (int)dsklen;
-						break;
-					}
-
-					//second DMA enabled write == first DMA enabled write
-					if (upcomingDiskDMA != dsklen)
-					{
-						upcomingDiskDMA = -1;
-						break;
-					}
-
-					if (!dma.IsDMAEnabled(DMA.DSKEN))
-						logger.LogTrace("Disk DMA is OFF in DMACON");
-
-					if ((dsklen & (1<<15))==0)
-						logger.LogTrace("DSKLEN Secondary DMAEN not set");
-
-					if ((dsklen & (1<<14))!=0)
-					{ 
-						logger.LogTrace("Disk Write Not Supported");
-						interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
-						break;
-					}
-
-					int df = SelectedDrive();
-					if (df == -1 || drive[df].disk == null || !drive[df].attached)
-					{
-						if (df != -1)
-							logger.LogTrace($"Drive DF{df} Out of range! {(drive[df].disk == null?"no disk":"")} {(drive[df].attached?"":"not attached")}");
-						interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
-						return;
-					}
-
-					logger.LogTrace($"Reading DF{df} T:{drive[df].track} S:{drive[df].side} to {dskpt:X6} @{insaddr:X8} L:{dsklen&0x3fff:X4} ({dsklen & 0x3fff}) L/11:{(dsklen&0x3fff)/11} S:{((adkcon & (1u << 10)) != 0?"T":"F")}={dsksync:X4}");
-
-					if (drive[df].track > 161)
-					{
-						logger.LogTrace($"Track {drive[df].track} {drive[df].track / 2}:{drive[df].track & 1} Out of range!");
-						interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
-						return;
-					}
-
-					dsklen &= 0x3fff;
-
-					synced = (adkcon & (1u << 10)) == 0;
-
-					clearFifo();
-
-					//no sync required
-					if (synced)
-					{ 
-						dmaBitCount = 0;
-						runningFifo = true;
-					}
-
-					if (settings.FloppySpeed == FloppySpeed.Immediate)
-						trackCache[df].PrimeTrackData(true);
-
-					//Not starting at the start of the track, we are starting where the current revolution is
-					//that's in drive[i].IndexCounter which is counting down from INDEX_INTERRUPT_RATE
-
-					//long startInTrack = INDEX_INTERRUPT_RATE - drive[df].indexCounter;//a number between 0 and INDEX_INTERRUPT_RATE
-
-					//startInTrack -= 59000;
-					//if (startInTrack < 0) startInTrack += INDEX_INTERRUPT_RATE;
-
-					//long trackLen = drive[df].disk.GetTrack(drive[df].track, drive[df].side).Length;//should be 12688 bytes/6344 words for DOS tracks
-					//trackLen /= 2;//trackLen in WORDS
-					//uint trackPos = (uint)((startInTrack * trackLen) / INDEX_INTERRUPT_RATE);
-					//if (verbose)
-					//{
-					//	logger.LogTrace($"SKIPPING S{(synced?1:0)} {dsksync:X4} {trackPos} [{trackLen} {startInTrack} {INDEX_INTERRUPT_RATE} , {startInTrack / (float)INDEX_INTERRUPT_RATE:F2}] @ {clock} T:{clock.Tick} {clock.Tick-lastTick} {clock.Tick - trackStart}");
-					//	lastTick = clock.Tick;
-					//}
-					dmaReqStart = clock.Tick;
-					//trackCache[df].ConsumeTrackData(trackPos);
-
-					runningDMA = true;
-
-					//data transfer will start at the next disk DMA slot, slots 7,9,11
-
+					StartDiskTransfer(insaddr);
 					break;
-
 				case ChipRegs.DSKDAT:
 					logger.LogTrace("W DSKDAT not implemented");
 					dskdat = value;
@@ -556,7 +467,123 @@ namespace Jammy.Core.Floppy
 			}
 		}
 
-		private List<Tuple<ushort, uint>> dmalog = new List<Tuple<ushort, uint>>();
+		private void StartDiskTransfer(uint insaddr)
+		{
+			//logger.LogTrace($"DSKLEN {dsklen:X4} @ {insaddr:X8}");
+
+			if (dsklen == 0)
+			{
+				//interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
+				//writing 0 to DSKLEN stops any in-progress DMA
+				//and doesn't trigger an interrupt
+				logger.LogTrace("START DMA dsklen==0");
+				diskInterruptPending = -1;
+				upcomingDiskDMA = -1;
+				runningDMA = DiskTransferState.Idle;
+				clearFifo();
+				return;
+			}
+
+			if (runningDMA != DiskTransferState.Idle)
+				logger.LogTrace($"New disk transfer beginning in state {runningDMA} {dsklen:X4} {upcomingDiskDMA}");
+
+			//turn OFF disk DMA
+			if (dsklen == 0x4000)
+			{
+				upcomingDiskDMA = -1;
+				return;
+			}
+
+			//haven't started setting up disk DMA
+			if (upcomingDiskDMA == 0)
+			{
+				return;
+			}
+
+			//first DMA enabled write
+			if (upcomingDiskDMA == -1)
+			{
+				upcomingDiskDMA = (int)dsklen;
+				return;
+			}
+
+			//second DMA enabled write == first DMA enabled write
+			if (upcomingDiskDMA != dsklen)
+			{
+				upcomingDiskDMA = -1;
+				return;
+			}
+
+			if (!dma.IsDMAEnabled(DMA.DSKEN))
+				logger.LogTrace("Disk DMA is OFF in DMACON");
+
+			if ((dsklen & (1<<15))==0)
+				logger.LogTrace("DSKLEN Secondary DMAEN not set");
+
+			if ((dsklen & (1<<14))!=0)
+			{ 
+				logger.LogTrace("Disk Write Not Supported");
+				interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
+				return;
+			}
+
+			int df = SelectedDrive();
+			if (df == -1 || drive[df].disk == null || !drive[df].attached)
+			{
+				if (df != -1)
+					logger.LogTrace($"Drive DF{df} Out of range! {(drive[df].disk == null?"no disk":"")} {(drive[df].attached?"":"not attached")}");
+				interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
+				return;
+			}
+
+			logger.LogTrace($"Reading DF{df} T:{drive[df].track} S:{drive[df].side} to {dskpt:X6} @{insaddr:X8} L:{dsklen&0x3fff:X4} ({dsklen & 0x3fff}) L/11:{(dsklen&0x3fff)/11} S:{((adkcon & (1u << 10)) != 0?"T":"F")}={dsksync:X4}");
+
+			if (drive[df].track > 161)
+			{
+				logger.LogTrace($"Track {drive[df].track} {drive[df].track / 2}:{drive[df].track & 1} Out of range!");
+				interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
+				return;
+			}
+
+			dsklen &= 0x3fff;
+
+			synced = (adkcon & (1u << 10)) == 0;
+			if (synced) logger.LogTrace($"SYNCED {dsksync:X4}"); else logger.LogTrace($"NOT SYNCED {dsksync:X4}");
+
+			clearFifo();
+
+			//no sync required
+			if (synced)
+				runningFifo = true;
+
+			//in cycle-accurate mode, turning the motor on is what primes the track cache
+			if (settings.FloppySpeed == FloppySpeed.Immediate)
+				trackCache[df].PrimeTrackData(true);
+
+			//Not starting at the start of the track, we are starting where the current revolution is
+			//that's in drive[i].IndexCounter which is counting down from INDEX_INTERRUPT_RATE
+
+			//long startInTrack = INDEX_INTERRUPT_RATE - drive[df].indexCounter;//a number between 0 and INDEX_INTERRUPT_RATE
+
+			//startInTrack -= 59000;
+			//if (startInTrack < 0) startInTrack += INDEX_INTERRUPT_RATE;
+
+			//long trackLen = drive[df].disk.GetTrack(drive[df].track, drive[df].side).Length;//should be 12688 bytes/6344 words for DOS tracks
+			//trackLen /= 2;//trackLen in WORDS
+			//uint trackPos = (uint)((startInTrack * trackLen) / INDEX_INTERRUPT_RATE);
+			//if (verbose)
+			//{
+			//	logger.LogTrace($"SKIPPING S{(synced?1:0)} {dsksync:X4} {trackPos} [{trackLen} {startInTrack} {INDEX_INTERRUPT_RATE} , {startInTrack / (float)INDEX_INTERRUPT_RATE:F2}] @ {clock} T:{clock.Tick} {clock.Tick-lastTick} {clock.Tick - trackStart}");
+			//	lastTick = clock.Tick;
+			//}
+			dmaReqStart = clock.Tick;
+			//trackCache[df].ConsumeTrackData(trackPos);
+
+			runningDMA = DiskTransferState.Reading;
+
+			//data transfer will start at the next disk DMA slot, slots 7,9,11
+		}
+
 		private void DoImmediately()
 		{
 			uint totalconsumed = 0;
@@ -600,16 +627,15 @@ namespace Jammy.Core.Floppy
 				//}
 			}
 
-			runningDMA = false;
+			//runningDMA = DiskTransferState.Reading;
 
 			//now need to trigger DSKBLK interrupt to say we're all done
 
 			//wait for a couple of scanlines, then trigger the DSKBLK interrupt
 			//diskInterruptPending = 227 * 2;
 
-			//wait until what would have been about the right amount of time, based on 3 words per scanline
-			diskInterruptPending = (227 * (int)totalconsumed) / 3;
-			diskInterruptPending = (int)(diskInterruptPending * 2.0f);
+			//wait until what would have been about the right amount of time, based on ~2 words per scanline
+			diskInterruptPending = (227 * (int)totalconsumed) / 2;
 			
 			//wait until the next CCK
 			//diskInterruptPending = 0;
@@ -622,26 +648,40 @@ namespace Jammy.Core.Floppy
 		//called from Agnus for each disk DMA slot
 		public void DoDMA()
 		{
+			//there's no transfer in progress
+			if (runningDMA == DiskTransferState.Idle)
+				return;
+
+			//there are no more words to transfer
 			if (dsklen == 0)
 				return;
 
-			if (!runningDMA)
+			//DMA is turned off
+			if (!dma.IsDMAEnabled(DMA.DSKEN))
 				return;
 
+			//it's unknown which drive to read from/write to
 			if (SelectedDrive() == -1)
 			{
 				logger.LogTrace("DSKSEL = -1 during DMA");
+				return;
 			}
 
+			//transfer all the disk data in one go
 			if (settings.FloppySpeed == FloppySpeed.Immediate)
 			{ 
 				DoImmediately();
 				return;
 			}
 
-			//are there any valid bits in the fifo
+			DoAsyncDMA();
+		}
 
-			if (dmaFifoValid == 0) return;
+		private void DoAsyncDMA()
+		{ 
+			//are there any valid bits in the fifo
+			if (dmaFifoValid == 0)
+				return;
 
 			//pull the first valid word in the fifo
 			ushort word = 0;
@@ -671,10 +711,9 @@ namespace Jammy.Core.Floppy
 			{
 				if (verbose)
 					logger.LogTrace($"Logged {dmalog.Count()} words");
-				runningDMA = false;
+
 				clearFifo();
-				//interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
-				diskInterruptPending = 500;//need to wait for the DMA to happen!
+				diskInterruptPending = 500;//227+50;//need to wait for the DMA to happen! (one scanline + a little bit for luck)
 			}
 		}
 
@@ -692,11 +731,11 @@ namespace Jammy.Core.Floppy
 		
 		public void WritePRA(uint insaddr, byte value)
 		{
-			if (verbose)
-			{
-				logger.LogTrace("W PRA --R0PC--");
-				logger.LogTrace($"      {((byte)(pra&PRA.MASK)).ToBin()}");
-			}
+			//if (verbose)
+			//{
+			//	logger.LogTrace("W PRA --R0PC--");
+			//	logger.LogTrace($"      {((byte)(pra&PRA.MASK)).ToBin()}");
+			//}
 			pra = ((PRA)value)&PRA.MASK;
 		}
 
@@ -705,11 +744,11 @@ namespace Jammy.Core.Floppy
 			PRB oldvalue = prb;
 			prb = (PRB)value;
 
-			if (verbose)
-			{
-				logger.LogTrace("W PRB M3210SDS");
-				logger.LogTrace($"      {((byte)prb).ToBin()}");
-			}
+			//if (verbose)
+			//{
+			//	logger.LogTrace("W PRB M3210SDS");
+			//	logger.LogTrace($"      {((byte)prb).ToBin()}");
+			//}
 			
 			//which bits changed?
 			PRB changes = prb ^ oldvalue;
@@ -820,32 +859,32 @@ namespace Jammy.Core.Floppy
 
 		public byte ReadPRA(uint insaddr)
 		{
-			if (verbose)
-			{
-				logger.LogTrace("R PRA --R0PC--");
-				logger.LogTrace($"      {((byte)(pra & PRA.MASK)).ToBin()}");
-			}
+			//if (verbose)
+			//{
+			//	logger.LogTrace("R PRA --R0PC--");
+			//	logger.LogTrace($"      {((byte)(pra & PRA.MASK)).ToBin()}");
+			//}
 			return (byte)(pra & PRA.MASK);
 		}
 
 		public byte ReadPRB(uint insaddr)
 		{
-			if (verbose)
-			{
-				logger.LogTrace("R PRB M3210SDS");
-				logger.LogTrace($"      {((byte)prb).ToBin()}");
-			}
+			//if (verbose)
+			//{
+			//	logger.LogTrace("R PRB M3210SDS");
+			//	logger.LogTrace($"      {((byte)prb).ToBin()}");
+			//}
 			return (byte)prb;
 		}
 
 		public void ReadICR(uint insaddr, byte icr)
 		{
 			//FLAG SERIAL TODALARM TIMERB TIMERA
-			if (verbose)
-			{
-				logger.LogTrace("      ---FSRBA");
-				logger.LogTrace($"R ICR {icr.ToBin()} @ {insaddr:X8}");
-			}
+			//if (verbose)
+			//{
+			//	logger.LogTrace("      ---FSRBA");
+			//	logger.LogTrace($"R ICR {icr.ToBin()} @ {insaddr:X8}");
+			//}
 		}
 
 		//disk change - set DSKCHANGE high, then momentarily pulse DSKSTEP (high, momentarily low, high)

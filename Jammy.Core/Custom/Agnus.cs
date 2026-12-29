@@ -61,7 +61,6 @@ public sealed class Agnus : IAgnus
 	private readonly IDMA dma;
 	private readonly IDenise denise;
 	private readonly IInterrupt interrupt;
-	private readonly IDiskDrives diskDrives;
 
 	private readonly IChipsetDebugger debugger;
 	private readonly EmulationSettings settings;
@@ -77,14 +76,13 @@ public sealed class Agnus : IAgnus
 	public const int DMA_HARD_STOP = 0xD8;
 
 	public Agnus(IChipsetClock clock, IInterrupt interrupt,
-		IDiskDrives diskDrives, IDMA dma,
+		IDMA dma,
 		IDenise denise,
 		IChipsetDebugger debugger,
 		IOptions<EmulationSettings> settings, ILogger<Agnus> logger)
 	{
 		this.clock = clock;
 		this.interrupt = interrupt;
-		this.diskDrives = diskDrives;
 		this.dma = dma;
 		this.denise = denise;
 		this.debugger = debugger;
@@ -190,9 +188,9 @@ public sealed class Agnus : IAgnus
 			case DMA_START + 0x02: dma.Refresh(); break;
 			case DMA_START + 0x04: dma.Refresh(); break;
 			//case DMA_START + 0x06: dma.NeedsDMA(DMASource.Agnus, DMA.DMAEN); break;//todo: problematic, there's only room for 3 slots when DMA_START != 0
-			case DMA_START + 0x06: if (dma.IsDMAEnabled(DMA.DSKEN)) diskDrives.DoDMA(); break;
-			case DMA_START + 0x08: if (dma.IsDMAEnabled(DMA.DSKEN)) diskDrives.DoDMA(); break;
-			case DMA_START + 0x0A: if (dma.IsDMAEnabled(DMA.DSKEN)) diskDrives.DoDMA(); break;
+			//case DMA_START + 0x06: if (dma.IsDMAEnabled(DMA.DSKEN)) diskDrives.DoDMA(); break;
+			//case DMA_START + 0x08: if (dma.IsDMAEnabled(DMA.DSKEN)) diskDrives.DoDMA(); break;
+			//case DMA_START + 0x0A: if (dma.IsDMAEnabled(DMA.DSKEN)) diskDrives.DoDMA(); break;
 			//case DMA_START + 0x0C: if (dma.IsDMAEnabled(DMA.AUD0EN)) dma.NeedsDMA(DMASource.Agnus, DMA.AUD0EN); break;//actually Audio 0 DMA
 			//case DMA_START + 0x0E: if (dma.IsDMAEnabled(DMA.AUD1EN)) dma.NeedsDMA(DMASource.Agnus, DMA.AUD1EN); break;//actually Audio 1 DMA
 			//case DMA_START + 0x10: if (dma.IsDMAEnabled(DMA.AUD2EN)) dma.NeedsDMA(DMASource.Agnus, DMA.AUD2EN); break;//actually Audio 2 DMA
