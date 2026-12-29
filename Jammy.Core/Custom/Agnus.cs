@@ -178,7 +178,7 @@ public sealed class Agnus : IAgnus
 		//debugging
 
 		//start by saying there's no DMA required, later code will overwrite it
-		dma.NoDMA(DMASource.Agnus);
+		//dma.NoDMA(DMASource.Agnus);
 
 		const int DMA_START = 1;
 

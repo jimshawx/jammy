@@ -63,7 +63,7 @@ namespace Jammy.Core.Floppy
 
 		private int diskInterruptPending = -1;
 
-		private bool verbose = true;
+		private bool verbose = false;
 		public void DebugKeyUp(int obj) { }
 		public void DebugKeyDown(int obj)
 		{
@@ -548,7 +548,6 @@ namespace Jammy.Core.Floppy
 			dsklen &= 0x3fff;
 
 			synced = (adkcon & (1u << 10)) == 0;
-			if (synced) logger.LogTrace($"SYNCED {dsksync:X4}"); else logger.LogTrace($"NOT SYNCED {dsksync:X4}");
 
 			clearFifo();
 
