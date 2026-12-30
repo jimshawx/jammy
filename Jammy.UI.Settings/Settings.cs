@@ -458,9 +458,8 @@ namespace Jammy.UI.Settings
 			rbSynchronous.Checked = currentSettings.BlitterMode == BlitterMode.Synchronous;
 
 			//Floppy Speed
-			rbFloppyAccurate.Checked = true;//currentSettings.FloppySpeed == FloppySpeed.CycleExact;
-			rbFloppyAccurate.Enabled = false;
-			rbFloppyFast.Enabled = false;
+			rbFloppyAccurate.Checked = currentSettings.FloppySpeed == FloppySpeed.CycleExact;
+			rbFloppyFast.Checked = currentSettings.FloppySpeed == FloppySpeed.Immediate;
 		}
 
 		private void UnbindSettings()
