@@ -64,6 +64,8 @@ namespace Jammy.Core.Floppy
 		private int diskInterruptPending = -1;
 
 		private bool verbose = false;
+		private bool verboseRegs = false;
+
 		public void DebugKeyUp(int obj) { }
 		public void DebugKeyDown(int obj)
 		{
@@ -94,7 +96,7 @@ namespace Jammy.Core.Floppy
 
 			trackCache = new TrackCache[4];
 			for (int i = 0; i < 4; i++)
-				trackCache[i] = new TrackCache(drive[i], logger);
+				trackCache[i] = new TrackCache(drive[i], verbose, logger);
 
 			drive[0].DSKSEL = PRB.DSKSEL0;
 			drive[1].DSKSEL = PRB.DSKSEL1;
@@ -163,7 +165,7 @@ namespace Jammy.Core.Floppy
 							if (drive[i].trackBitIndex == 12688 * 8)
 							{
 								if (verbose)
-									logger.LogTrace($"*** FLG {clock.Tick}");
+									logger.LogTrace($"*** FLG {clock.Delta("FLG")}");
 								drive[i].trackBitIndex = 0;
 								ciab.FlagInterrupt();
 								trackStart = clock.Tick;
@@ -184,18 +186,21 @@ namespace Jammy.Core.Floppy
 				case DMA_START + 0x0A: DoDMA(); break;
 			}
 
-			if (diskInterruptPending != -1)
+			if (diskInterruptPending >= 0)
 			{
 				diskInterruptPending--;
 				if (diskInterruptPending < 0)
-				{
-					interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
-					if (verbose)
-						logger.LogTrace("DSKBLK");
-					diskInterruptPending = -1;
-					runningDMA = DiskTransferState.Idle;
-				}
+					DoDSKBLK();
 			}
+		}
+
+		private void DoDSKBLK()
+		{
+			interrupt.AssertInterrupt(Types.Interrupt.DSKBLK);
+			if (verbose)
+				logger.LogTrace($"DSKBLK {clock.Delta("DF")}");
+			diskInterruptPending = -1;
+			runningDMA = DiskTransferState.Idle;
 		}
 
 		[Persist]
@@ -258,6 +263,9 @@ namespace Jammy.Core.Floppy
 					interrupt.AssertInterrupt(Types.Interrupt.DSKSYNC);
 					if (!synced)
 					{
+						if (verbose)
+							logger.LogTrace($"SYNC {clock.Delta("DF")}");
+
 						synced =  true;
 						clearFifo();
 						runningFifo = true;
@@ -342,11 +350,13 @@ namespace Jammy.Core.Floppy
 			private uint lastSide = uint.MaxValue;
 
 			private Drive drive;
+			private readonly bool verbose;
 			private readonly ILogger logger;
 
-			public TrackCache(Drive drive, ILogger logger)
+			public TrackCache(Drive drive, bool verbose, ILogger logger)
 			{
 				this.drive = drive;
+				this.verbose = verbose;
 				this.logger = logger;
 			}
 
@@ -354,6 +364,8 @@ namespace Jammy.Core.Floppy
 			{
 				if (lastTrack != drive.track || lastSide != drive.side || force)
 				{
+					if (verbose)
+						logger.LogTrace($"RELOAD T:{drive.track} S:{drive.side}");
 					//buffer 2 revolutions worth of data
 					byte[] mfm0 = drive.disk.GetTrack(drive.track, drive.side);
 					byte[] mfm1 = drive.disk.GetTrack(drive.track, drive.side);
@@ -484,15 +496,20 @@ namespace Jammy.Core.Floppy
 				return;
 			}
 
-			if (runningDMA != DiskTransferState.Idle)
-				logger.LogTrace($"New disk transfer beginning in state {runningDMA} {dsklen:X4} {upcomingDiskDMA}");
 
 			//turn OFF disk DMA
 			if (dsklen == 0x4000)
 			{
+				if (runningDMA != DiskTransferState.Idle && verbose)
+					logger.LogTrace($"DMA CANCELLED 0x4000 {clock.Delta("DF")}");
+
 				upcomingDiskDMA = -1;
+				runningDMA = DiskTransferState.Idle;
 				return;
 			}
+
+			if (runningDMA != DiskTransferState.Idle)
+				logger.LogTrace($"DMA BAD STATE {runningDMA} {dsklen:X4} {upcomingDiskDMA} {clock.Delta("DF")}");
 
 			//haven't started setting up disk DMA
 			if (upcomingDiskDMA == 0)
@@ -536,7 +553,7 @@ namespace Jammy.Core.Floppy
 				return;
 			}
 
-			logger.LogTrace($"Reading DF{df} T:{drive[df].track} S:{drive[df].side} to {dskpt:X6} @{insaddr:X8} L:{dsklen&0x3fff:X4} ({dsklen & 0x3fff}) L/11:{(dsklen&0x3fff)/11} S:{((adkcon & (1u << 10)) != 0?"T":"F")}={dsksync:X4}");
+			logger.LogTrace($"Reading DF{df} T:{drive[df].track} S:{drive[df].side} to {dskpt:X6} @{insaddr:X8} L:{dsklen&0x3fff:X4} ({dsklen & 0x3fff}) L/11:{(dsklen&0x3fff)/11} S:{((adkcon & (1u << 10)) != 0?"T":"F")}={dsksync:X4} {clock.Delta("DF")}");
 
 			if (drive[df].track > 161)
 			{
@@ -647,6 +664,15 @@ namespace Jammy.Core.Floppy
 		//called from Agnus for each disk DMA slot
 		public void DoDMA()
 		{
+			//this means the last dma transfer has now occurred
+			if (diskInterruptPending == -2)
+			{
+				if (verbose)
+					logger.LogTrace($"DSKBLK -2 {dsklen:X4}");
+				DoDSKBLK();
+				return;
+			}
+
 			//there's no transfer in progress
 			if (runningDMA == DiskTransferState.Idle)
 				return;
@@ -677,7 +703,7 @@ namespace Jammy.Core.Floppy
 		}
 
 		private void DoAsyncDMA()
-		{ 
+		{
 			//are there any valid bits in the fifo
 			if (dmaFifoValid == 0)
 				return;
@@ -712,7 +738,7 @@ namespace Jammy.Core.Floppy
 					logger.LogTrace($"Logged {dmalog.Count()} words");
 
 				clearFifo();
-				diskInterruptPending = 500;//227+50;//need to wait for the DMA to happen! (one scanline + a little bit for luck)
+				diskInterruptPending = -2;//227+50;//need to wait for the DMA to happen! (one scanline + a little bit for luck)
 			}
 		}
 
@@ -730,11 +756,11 @@ namespace Jammy.Core.Floppy
 		
 		public void WritePRA(uint insaddr, byte value)
 		{
-			//if (verbose)
-			//{
-			//	logger.LogTrace("W PRA --R0PC--");
-			//	logger.LogTrace($"      {((byte)(pra&PRA.MASK)).ToBin()}");
-			//}
+			if (verboseRegs)
+			{
+				logger.LogTrace("W PRA --R0PC--");
+				logger.LogTrace($"      {((byte)(pra & PRA.MASK)).ToBin()}");
+			}
 			pra = ((PRA)value)&PRA.MASK;
 		}
 
@@ -743,12 +769,12 @@ namespace Jammy.Core.Floppy
 			PRB oldvalue = prb;
 			prb = (PRB)value;
 
-			//if (verbose)
-			//{
-			//	logger.LogTrace("W PRB M3210SDS");
-			//	logger.LogTrace($"      {((byte)prb).ToBin()}");
-			//}
-			
+			if (verboseRegs)
+			{
+				logger.LogTrace("W PRB M3210SDS");
+				logger.LogTrace($"      {((byte)prb).ToBin()}");
+			}
+
 			//which bits changed?
 			PRB changes = prb ^ oldvalue;
 
@@ -768,7 +794,10 @@ namespace Jammy.Core.Floppy
 					//disk is ready
 					pra &= ~PRA.DSKRDY;
 
+					uint lastSide = drive[i].side;
 					drive[i].side = ((prb & PRB.DSKSIDE) == 0) ? 1u : 0;
+					if (drive[i].side != lastSide)
+						trackCache[i].PrimeTrackData(true);
 
 					//update the motor status
 					bool oldMotor = drive[i].motor;
@@ -815,8 +844,8 @@ namespace Jammy.Core.Floppy
 						pra |= PRA.DSKCHANGE;
 						drive[i].ready = true;
 
-						if (verbose)
-							logger.LogTrace($"step DF{i} {drive[i].track} {(((prb & PRB.DSKDIREC) != 0)?"in":"out")}");
+						//if (verbose)
+						//	logger.LogTrace($"step DF{i} {drive[i].track} {(((prb & PRB.DSKDIREC) != 0)?"in":"out")}");
 
 						if ((prb & PRB.DSKDIREC) != 0)
 						{
@@ -825,12 +854,13 @@ namespace Jammy.Core.Floppy
 							{
 								//drive[i].state = DriveState.Track0Reached; //hit track 0, signal DSKTRACK0
 								pra &= ~PRA.DSKTRACK0;
-								if (verbose)
-									logger.LogTrace($"step DF{i} in at track 0");
+								//if (verbose)
+								//	logger.LogTrace($"step DF{i} in at track 0");
 							}
 							else
 							{
 								drive[i].track--;
+								trackCache[i].PrimeTrackData(true);
 								//drive[i].state = DriveState.Track0NotReached;
 								pra |= PRA.DSKTRACK0;
 							}
@@ -839,6 +869,7 @@ namespace Jammy.Core.Floppy
 						{
 							//step out
 							drive[i].track++;
+							trackCache[i].PrimeTrackData(true);
 							//drive[i].state = DriveState.Track0NotReached;
 							pra |= PRA.DSKTRACK0;
 						}
@@ -858,32 +889,32 @@ namespace Jammy.Core.Floppy
 
 		public byte ReadPRA(uint insaddr)
 		{
-			//if (verbose)
-			//{
-			//	logger.LogTrace("R PRA --R0PC--");
-			//	logger.LogTrace($"      {((byte)(pra & PRA.MASK)).ToBin()}");
-			//}
+			if (verboseRegs)
+			{
+				logger.LogTrace("R PRA --R0PC--");
+				logger.LogTrace($"      {((byte)(pra & PRA.MASK)).ToBin()}");
+			}
 			return (byte)(pra & PRA.MASK);
 		}
 
 		public byte ReadPRB(uint insaddr)
 		{
-			//if (verbose)
-			//{
-			//	logger.LogTrace("R PRB M3210SDS");
-			//	logger.LogTrace($"      {((byte)prb).ToBin()}");
-			//}
+			if (verboseRegs)
+			{
+				logger.LogTrace("R PRB M3210SDS");
+				logger.LogTrace($"      {((byte)prb).ToBin()}");
+			}
 			return (byte)prb;
 		}
 
 		public void ReadICR(uint insaddr, byte icr)
 		{
 			//FLAG SERIAL TODALARM TIMERB TIMERA
-			//if (verbose)
-			//{
-			//	logger.LogTrace("      ---FSRBA");
-			//	logger.LogTrace($"R ICR {icr.ToBin()} @ {insaddr:X8}");
-			//}
+			if (verboseRegs)
+			{
+				logger.LogTrace("      ---FSRBA");
+				logger.LogTrace($"R ICR {icr.ToBin()} @ {insaddr:X8}");
+			}
 		}
 
 		//disk change - set DSKCHANGE high, then momentarily pulse DSKSTEP (high, momentarily low, high)
