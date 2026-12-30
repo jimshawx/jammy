@@ -122,18 +122,13 @@ namespace Jammy.Core.Custom
 			return new List<MemoryRange> {memoryRange};
 		}
 
-		private int REG(uint address)
-		{
-			return (int)(address & 0x00000ffe) >> 1;
-		}
-
 		private HashSet<uint> unmappedReads = new HashSet<uint>();
 
 		public uint Read(uint insaddr, uint address, Size size)
 		{
 			uint originalAddress = address;
-			address |= 0xdf0000;
-			address &= 0xdffffe;
+			address &= 0x1fe;
+			address |= 0xdff000;
 
 			if (size == Size.Byte)
 			{
@@ -170,8 +165,6 @@ namespace Jammy.Core.Custom
 			INTREQR->Chips
 			DENISEID/LISAID->Chips		
 			 */
-
-			int reg = REG(address);
 
 			switch (address)
 			{
@@ -226,8 +219,8 @@ namespace Jammy.Core.Custom
 		public void Write(uint insaddr, uint address, uint value, Size size)
 		{
 			uint originalAddress = address;
-			address |= 0xdf0000;
-			address &= 0xdffffe;
+			address &= 0x1fe;
+			address |= 0xdff000;
 
 			if (size == Size.Byte)
 			{
@@ -263,8 +256,6 @@ namespace Jammy.Core.Custom
 				Write(insaddr, address + 2, value, Size.Word);
 				return;
 			}
-
-			int reg = REG(address);
 
 			switch (address)
 			{
@@ -485,8 +476,8 @@ namespace Jammy.Core.Custom
 		public void ImmediateWriteWide(uint address, ulong value)
 		{
 			uint originalAddress = address;
-			address |= 0xdf0000;
-			address &= 0xdffffe;
+			address &= 0x1fe;
+			address |= 0xdff000;
 
 			if ((address >= ChipRegs.BPL1DAT && address <= ChipRegs.BPL8DAT) ||
 				(address >= ChipRegs.SPR0POS && address <= ChipRegs.SPR7DATB))
