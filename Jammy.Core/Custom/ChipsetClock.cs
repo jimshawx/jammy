@@ -5,6 +5,7 @@ using Jammy.Core.Types.Types;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
+using System.Collections.Generic;
 
 namespace Jammy.Core.Custom;
 
@@ -43,6 +44,9 @@ public sealed class ChipsetClock : IChipsetClock
 
 	[Persist]
 	public uint Tick { get; private set; }
+
+	private readonly Dictionary<string, uint> lastTick = new Dictionary<string, uint>();
+	public uint Delta(string id) { uint dt = Tick - lastTick.GetValueOrDefault(id, 0u); lastTick[id] = Tick; return dt; }
 
 	[Persist]
 	public ChipsetClockState ClockState { get; private set; }

@@ -284,6 +284,7 @@ namespace Jammy.Core.Interface.Interfaces
 		uint CopperHorizontalPos { get; }
 		uint VerticalPos { get; }
 		uint Tick { get; }
+		uint Delta(string id);
 		ChipsetClockState ClockState { get; }
 
 		void UpdateClock();
