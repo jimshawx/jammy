@@ -32,6 +32,7 @@ namespace Jammy.Core.Interface.Interfaces
 		int dbug_timing_copjmp { get; }
 		void SetDMAActivity(DMAActivity activity);
 		DMAEntry[] GetDMASummary();
+		void SetDMASummaryActive(bool active);
 		void Init(IChips chips);
 		void SetColor(int index, uint rgb);
 		int GetDebugLocation();

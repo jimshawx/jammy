@@ -32,6 +32,7 @@ namespace Jammy.Main
 			//this.debugger = debugger;
 			this.logger = logger;
 
+			debugger.SetDMASummaryActive(true);
 			dbg = debugger.GetDMASummary();
 
 			var ss = new SemaphoreSlim(1);
@@ -69,6 +70,7 @@ namespace Jammy.Main
 						/* don't care, but something bad happened */
 						logger.LogTrace(ex.ToString());
 						}
+					debugger.SetDMASummaryActive(false);
 				}).Start();
 
 				Application.Run(form);

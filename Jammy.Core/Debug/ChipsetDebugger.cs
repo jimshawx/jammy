@@ -102,6 +102,11 @@ public sealed class ChipsetDebugger : IChipsetDebugger, IDebugKeys
 		return dmadebug.GetDMASummary();
 	}
 
+	public void SetDMASummaryActive(bool active)
+	{
+		dmadebug.SetSummaryActive(active);
+	}
+
 	public void SetDMAActivity(DMAActivity activity)
 	{
 		if (clock.HorizontalPos == 0)

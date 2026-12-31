@@ -110,11 +110,19 @@ namespace Jammy.Core.Types.Types
 	public class DMADebug
 	{
 		private readonly DMAEntry[] dmadebug = new DMAEntry[228 * 313];
+		private bool collectingData = false;
+
+		public void SetSummaryActive(bool active)
+		{
+			collectingData = active;
+		}
 
 		public DMAActivity this[uint i, uint j]
 		{
 			set
 			{
+				if (!collectingData) return;
+
 				ref var dbg = ref dmadebug[i + j * 228];
 				if (value == null)
 				{
