@@ -236,30 +236,35 @@ namespace Jammy.Core.CPU.Moira
 		}
 
 		[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static uint Moira_read16_thunk(IntPtr context, uint address)
 		{
 			return FromIntPtr(context).Moira_read16(address);
 		}
 
 		[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static uint Moira_read8_thunk(IntPtr context, uint address)
 		{
 			return FromIntPtr(context).Moira_read8(address);
 		}
 
 		[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static void Moira_write16_thunk(IntPtr context, uint address, uint value)
 		{
 			FromIntPtr(context).Moira_write16(address, value);
 		}
 
 		[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static void Moira_write8_thunk(IntPtr context, uint address, uint value)
 		{
 			FromIntPtr(context).Moira_write8(address, value);
 		}
 
 		[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static void Moira_sync_thunk(IntPtr context, int cycles)
 		{
 			FromIntPtr(context).Moira_sync(cycles);
