@@ -288,10 +288,8 @@ public sealed class DMAController : IDMA
 				throw new ArgumentOutOfRangeException(nameof(activity.Type));
 		}
 		debugger.SetDMAActivity(activity);
-		if (logit) logger.LogTrace($"DMA  {chipsetClock} {activity.Type} {activity.InsAddr:X8} {activity.Address:X8} {activity.ChipReg:X8}");
 		Consume(activity);
 	}
-	bool logit = false;
 
 	//requires to be the highest priority DMA, but does not eat the memory cycle (CPU can still have it)
 	public void NeedsDMA(DMASource source, DMA priority)

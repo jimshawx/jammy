@@ -271,8 +271,6 @@ public sealed class Denise : IDenise
 		logger.LogTrace($"SPR{s} {clock} {MergeBP(sprdata[s], sprdatb[s])} h:{sprpos[s] & 0xff,3} v:{sprpos[s] >> 8,3} {sprctl[s].ToBin()}");
 	}
 
-	private ushort[] dbgsprctl = new ushort[8];
-
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private int HStart(uint s)
 	{
@@ -1161,14 +1159,14 @@ end loop
 	{
 		uint col;
 
-		if (clock.VerticalPos == debugger.dbugLine)
-		{
-			if (debugger.breakNext)
-			{
-				System.Diagnostics.Debugger.Break();
-				debugger.breakNext = false;
-			}
-		}
+		//if (clock.VerticalPos == debugger.dbugLine)
+		//{
+		//	if (debugger.breakNext)
+		//	{
+		//		System.Diagnostics.Debugger.Break();
+		//		debugger.breakNext = false;
+		//	}
+		//}
 
 		UpdateSprites();
 
