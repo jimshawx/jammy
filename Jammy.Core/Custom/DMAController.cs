@@ -75,42 +75,32 @@ public sealed class DMAController : IDMA
 	{
 		DMAActivity slotTaken = null;
 
-		// DMA disabled, but memory refresh is required
-
-		// Agnus
+		// Agnus (BPLEN,SPREN,DSKEN,AUD3EN,AUD2EN,AUD1EN,AUD0EN, Refresh)
 		var act = activities[(int)DMASource.Agnus];
 		if (act.Type == DMAActivityType.Refresh && act.Priority == DMA.DMAEN)
 		{
 			slotTaken = act;
 			goto executeDMA;
 		}
-		else if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
+
+		//*ALL* DMA is off
+		if (((DMA)dmacon & DMA.DMAEN) == 0)
+			goto executeDMA;
+
+		if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
 		{
-			if (act.Priority == DMA.DSKEN)
-			{
-				slotTaken = act;
-				goto executeDMA;
-			}
 			//Agnus can only use odd-numbered slots EXCEPT when it's doing bitplane DMA
 			//that requires even slots too (e.g. low-res > 4bpp, hi-res > 2bpp, sh-res)
 			//bitplane DMA always works
-			//other DMA only works on even slots
-			else if (act.Priority == DMA.BPLEN || chipsetClock.IsAgnusSlot())
+			//other DMA (SPREN, DSKEN, AUD3EN, AUD2EN, AUD1EN, AUD0EN) only works on odd slots
+			if (act.Priority == DMA.BPLEN || chipsetClock.IsAgnusSlot())
 			{
 				slotTaken = act;
 				goto executeDMA;
 			}
 		}
 
-		// Paula
-		act = activities[(int)DMASource.Paula];
-		if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
-		{
-			slotTaken = act;
-			goto executeDMA;
-		}
-
-		// Copper
+		// Copper (COPEN)
 		act = activities[(int)DMASource.Copper];
 		if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
 		{
@@ -121,7 +111,7 @@ public sealed class DMAController : IDMA
 			}
 		}
 
-		// Blitter
+		// Blitter (BLTEN)
 		act = activities[(int)DMASource.Blitter];
 		if (act.Type != DMAActivityType.None && (act.Priority & (DMA)dmacon) != 0)
 		{

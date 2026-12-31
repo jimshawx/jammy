@@ -95,7 +95,7 @@ namespace Jammy.Core.Custom.Audio
 		{
 			if (ch[channel].dma_pending && IsDMAEnabled(channel))
 			{	
-				dma.ReadReg(DMASource.Paula, ch[channel].working_audlc, dmabit, Size.Word, reg);
+				dma.ReadReg(DMASource.Agnus, ch[channel].working_audlc, dmabit, Size.Word, reg);
 				ch[channel].working_audlc += 2;
 				ch[channel].working_audlen--;
 				if (ch[channel].working_audlen == 0)

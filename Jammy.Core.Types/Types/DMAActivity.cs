@@ -26,7 +26,6 @@ namespace Jammy.Core.Types.Types
 	public enum DMASource
 	{
 		Agnus,
-		Paula,
 		Copper,
 		Blitter,
 
