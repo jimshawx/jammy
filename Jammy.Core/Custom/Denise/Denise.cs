@@ -273,6 +273,7 @@ public sealed class Denise : IDenise
 
 	private ushort[] dbgsprctl = new ushort[8];
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private int HStart(uint s)
 	{
 		int hstart = (sprpos[s] & 0xff) << 1;
@@ -303,8 +304,8 @@ public sealed class Denise : IDenise
 				//does sprite position match, with possibly top bits masked
 				if (((DeniseHorizontalPos ^ hstart) & mask) == 0)
 				{
-					if (debugger.dbugLine == clock.VerticalPos)
-						logger.LogTrace($"SPR{s} {hstart}");
+					//if (debugger.dbugLine == clock.VerticalPos)
+					//	logger.LogTrace($"SPR{s} {hstart}");
 
 					//DebugSprite(s);
 					WriteSprite(s, sprdata, sprdatb, sprctl);
