@@ -13,7 +13,6 @@ public interface IDMA : ICustomReadWrite, IDebugChipsetRead, IStatePersister
 	void NeedsDMA(DMASource source, DMA priority);
 	bool IsDMAEnabled(DMA source);
 	DMAActivity TriggerHighestPriorityDMA();
-	void ClearSlot();
 	bool IsWaitingForDMA(DMASource source);
 	void ClearWaitingForDMA(DMASource source);
 	void SetCPUWaitingForDMA();
@@ -24,7 +23,6 @@ public interface IDMA : ICustomReadWrite, IDebugChipsetRead, IStatePersister
 	void ReadCPU(uint insaddr, CPUTarget target, uint address, Size size);
 	void WriteCPU(uint insaddr, CPUTarget target, uint address, ushort value, Size size);
 	ushort LastRead { get; }
-	bool LastDMASlotWasUsedByChipset();
 	void ExecuteCPUDMASlot();
 	void Init(IAudio audio, IMemoryMapper memoryMapper, IChipRAM chipRAM);
 	uint ChipsetSync();

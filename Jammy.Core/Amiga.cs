@@ -288,8 +288,8 @@ namespace Jammy.Core
 				{
 					cckCountdown += cckPeriod;
 
-					dma.TriggerHighestPriorityDMA();
-					if (!dma.LastDMASlotWasUsedByChipset() && isWaitingForDMA)
+					var slotUsed = dma.TriggerHighestPriorityDMA();
+					if (slotUsed == null && isWaitingForDMA)
 					{
 						dma.ExecuteCPUDMASlot();
 						isWaitingForDMA = false;

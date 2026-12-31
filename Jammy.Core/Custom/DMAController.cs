@@ -144,31 +144,17 @@ public sealed class DMAController : IDMA
 		//	slotTaken = act;
 
 	executeDMA:
-		lastDMASlot = slotTaken;
 
+		//DMA not required this slot
 		if (slotTaken == null)
 		{
 			debugger.SetDMAActivity(null);
-		}
-		else
-		{
-			//DMA required, execute the transaction
-			ExecuteDMATransfer(slotTaken);
+			return null;
 		}
 
+		//DMA required, execute the transaction
+		ExecuteDMATransfer(slotTaken);
 		return slotTaken;
-	}
-
-	private DMAActivity lastDMASlot = null;
-	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	public bool LastDMASlotWasUsedByChipset()
-	{
-		return lastDMASlot != null;
-	}
-
-	public void ClearSlot()
-	{
-		lastDMASlot = null;
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
