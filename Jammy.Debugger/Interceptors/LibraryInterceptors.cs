@@ -30,7 +30,7 @@ namespace Jammy.Debugger.Interceptors
 			logger.LogTrace($"@{pc:X8} {lvo.Name}() libname {regs.A[1]:X8} {libraryName} version: {regs.D[0]:X8}");
 			returnValueSnagger.AddSnagger(new ReturnAddressSnagger(() =>
 			{
-				var regs = cpu.GetRegs();
+				var regs = cpu.GetRegs(gregs);
 				logger.LogTrace($"{libraryName} {regs.D[0]:X8}");
 				if (regs.D[0] != 0)
 					libraryBases.SetLibraryBaseAddress(libraryName, regs.D[0]);
