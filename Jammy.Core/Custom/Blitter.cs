@@ -1,22 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using Jammy.Core.Interface.Interfaces;
+﻿using Jammy.Core.Interface.Interfaces;
 using Jammy.Core.Persistence;
 using Jammy.Core.Types;
+using Jammy.Core.Types.Enums;
 using Jammy.Core.Types.Types;
 using Jammy.Extensions.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
+using System;
+using System.Collections.Generic;
+using System.IO;
 
 /*
-	Copyright 2020-2024 James Shaw. All Rights Reserved.
+	Copyright 2020-2026 James Shaw. All Rights Reserved.
 */
 
 namespace Jammy.Core.Custom
 {
-	public sealed class Blitter : IBlitter
+	public sealed class Blitter : IBlitter, IDebugKeys
 	{
 		private readonly IInterrupt interrupt;
 		private readonly IChipRAM chipRam;
@@ -39,15 +40,23 @@ namespace Jammy.Core.Custom
 		private bool blitterLog = false;
 		private bool blitterDump = false;
 
-		public void Logging(bool enabled) { blitterLog = enabled; }
-		public void Dumping(bool enabled) { blitterDump = enabled; }
-		public void BlitMode()
+		public void DebugKeyDown(int obj)
+		{
+			if (obj == (int)VK.VK_F4) BlitMode();
+			if (obj == (int)VK.VK_F2) LineMode();
+		}
+
+		public void DebugKeyUp(int obj) { }
+
+		private void Logging(bool enabled) { blitterLog = enabled; }
+		private void Dumping(bool enabled) { blitterDump = enabled; }
+		private void BlitMode()
 		{
 			if (blitterMode == BlitterMode.Immediate) blitterMode = BlitterMode.Synchronous;
 			else blitterMode = BlitterMode.Immediate;
 			logger.LogTrace($"BlitMode {blitterMode}");
 		}
-		public void LineMode()
+		private void LineMode()
 		{
 			if (lineMode == BlitterMode.Immediate) lineMode = BlitterMode.Synchronous;
 			else lineMode = BlitterMode.Immediate;

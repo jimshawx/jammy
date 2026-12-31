@@ -1,8 +1,6 @@
 ﻿using Jammy.Core.Interface.Interfaces;
-using Jammy.Core.Memory;
 using Jammy.Core.Persistence;
 using Jammy.Core.Types;
-using Jammy.Core.Types.Enums;
 using Jammy.Core.Types.Types;
 using Jammy.Extensions.Extensions;
 using Microsoft.Extensions.Logging;
@@ -13,12 +11,12 @@ using System.Collections.Generic;
 using System.Linq;
 
 /*
-	Copyright 2020-2021 James Shaw. All Rights Reserved.
+	Copyright 2020-2026 James Shaw. All Rights Reserved.
 */
 
 namespace Jammy.Core.Custom
 {
-	public class Chips : IMemoryMappedDevice, IChips, IDebugKeys
+	public class Chips : IMemoryMappedDevice, IChips
 	{
 		private readonly IInterrupt interrupt;
 		private readonly IDiskDrives diskDrives;
@@ -45,29 +43,6 @@ namespace Jammy.Core.Custom
 			this.settings = settings.Value;
 			this.logger = logger;
 		}
-
-		//private bool blitterDebugging = false;
-		//private bool blitterDumping = false;
-		public void DebugKeyDown(int obj)
-		{
-			//if (obj == (int)VK.VK_F2)
-			//{
-			//	blitterDebugging ^= true;
-			//	logger.LogTrace($"Blitter Debugging {(blitterDebugging?"enabled":"disabled")}");
-			//	blitter.Logging(blitterDebugging);
-			//	copper.Dumping(blitterDebugging);
-			//}
-
-			//if (obj == (int)VK.VK_F4)
-			//{
-			//	blitterDumping ^= true;
-			//	blitter.Dumping(blitterDumping);
-			//}
-			if (obj == (int)VK.VK_F4) blitter.BlitMode();
-			if (obj == (int)VK.VK_F2) blitter.LineMode();
-		}
-
-		public void DebugKeyUp(int obj){}
 
 		public void Init(IBlitter blitter, ICopper copper, IAudio audio, IAgnus agnus, IDenise denise, IDMA dma)
 		{
@@ -123,6 +98,7 @@ namespace Jammy.Core.Custom
 		}
 
 		private HashSet<uint> unmappedReads = new HashSet<uint>();
+		private HashSet<uint> unmappedWrites = new HashSet<uint>();
 
 		public uint Read(uint insaddr, uint address, Size size)
 		{
@@ -468,7 +444,10 @@ namespace Jammy.Core.Custom
 
 				default:
 					if (originalAddress >> 12 == 0xdff)
-						logger.LogTrace($"W UNMAPPED {ChipRegs.Name(address)} {originalAddress:X8} {value:X4} {value.ToBin()} @{insaddr:X8}");
+					{
+						if (unmappedWrites.Add(insaddr))
+							logger.LogTrace($"W UNMAPPED {ChipRegs.Name(address)} {originalAddress:X8} {value:X4} {value.ToBin()} @{insaddr:X8}");
+					}
 					break;
 			}
 		}

@@ -49,10 +49,6 @@ namespace Jammy.Core.Interface.Interfaces
 
 	public interface IBlitter : IReset, ICustomReadWrite, IEmulate, IDebugChipsetRead, IStatePersister
 	{
-		void Logging(bool enabled);
-		void Dumping(bool enabled);
-		void BlitMode();
-		void LineMode();
 		bool IsIdle();
 	}
 	public interface ICIA : IEmulate, IStatePersister
