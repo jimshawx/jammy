@@ -102,15 +102,10 @@ public sealed class ChipsetDebugger : IChipsetDebugger, IDebugKeys
 		return dmadebug.GetDMASummary();
 	}
 
-	private ulong lastTick = 0;
-	private DMAActivity lastActivy = null;
 	public void SetDMAActivity(DMAActivity activity)
 	{
 		if (clock.HorizontalPos == 0)
-		{
-			for (int i = 0; i < slot.Length; i++)
-				slot[i] = ' ';
-		}
+			Array.Fill(slot, ' ');
 
 		if (activity == null)
 			slot[clock.HorizontalPos] = '-';
