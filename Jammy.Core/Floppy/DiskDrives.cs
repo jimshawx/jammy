@@ -366,6 +366,11 @@ namespace Jammy.Core.Floppy
 				{
 					if (verbose)
 						logger.LogTrace($"RELOAD T:{drive.track} S:{drive.side}");
+					if (drive.disk == null)
+					{
+						mfmBuffer = Memory<byte>.Empty;
+						return;
+					}
 					//buffer 2 revolutions worth of data
 					byte[] mfm0 = drive.disk.GetTrack(drive.track, drive.side);
 					byte[] mfm1 = drive.disk.GetTrack(drive.track, drive.side);
