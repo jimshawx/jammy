@@ -121,6 +121,15 @@ namespace Jammy.Core.Custom
 				return (r0 << 16) | r1;
 			}
 
+			if ((originalAddress & 1) != 0)
+			{
+				//Hertz Overload does move.w $dff005,d1
+				//by this point, the read is always a word
+				uint r0 = Read(insaddr, address, Size.Word)&0xff;
+				uint r1 = Read(insaddr, address+2, Size.Word)&0xff00;
+				return (r0<<8)|(r1>>8);
+			}
+
 			/*
 			 these are the only chip registers that can be read from outside
 			BLTDDAT->Blitter
