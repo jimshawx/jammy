@@ -682,11 +682,23 @@ public sealed class Denise : IDenise
 		return bank < sprpri;// || pix == 0;//in DPF, pix is not representative of the actual playfield pixel
 	}
 
-	//private readonly uint[] bits = { 0, 0, 0, 0, 0, 0, 0, 0 };
 	private void DoSprites(ref uint col, byte pix, int p)
 	{
-		if ((spriteMask[0] | spriteMask[1] | spriteMask[2] | spriteMask[3] |
-			 spriteMask[4] | spriteMask[5] | spriteMask[6] | spriteMask[7]) == 0)
+		bool allZero;
+		if (Avx2.IsSupported)
+		{ 
+			ref ulong m = ref MemoryMarshal.GetArrayDataReference(spriteMask);
+			var m0 = Vector256.LoadUnsafe(ref m);
+			var m1 = Vector256.LoadUnsafe(ref m, 4);
+			allZero = (m0 | m1) == Vector256<ulong>.Zero;
+		}
+		else 
+		{ 
+			allZero = (spriteMask[0] | spriteMask[1] | spriteMask[2] | spriteMask[3] |
+				 spriteMask[4] | spriteMask[5] | spriteMask[6] | spriteMask[7]) == 0;
+		}
+
+		if (allZero)
 		{
 			CheckPlayfieldCollision(pix);
 			return;
@@ -721,18 +733,18 @@ public sealed class Denise : IDenise
 
 		if (clxm == 0) goto nospritebits;
 
-		uint oattached = attached;
+		//uint oattached = attached;
 
-		for (int s = 7; s >= 0; s -= 2)
-		{
-			//if odd sprite is attached, shift its bits
-			if ((attached & 1) != 0)
-				bits[s] <<= 2;
+		//for (int s = 7; s >= 0; s -= 2)
+		//{
+		//	//if odd sprite is attached, shift its bits
+		//	if ((attached & 1) != 0)
+		//		bits[s] <<= 2;
 
-			attached >>= 2;
-		}
+		//	attached >>= 2;
+		//}
 
-		attached = oattached;
+		//attached = oattached;
 
 		uint scol = 0;
 		int sp = 7;
@@ -783,7 +795,7 @@ public sealed class Denise : IDenise
 			{
 				//attached (even when not on top of each other)
 				scol = 0;
-				if ((active & 1) != 0) scol |= bits[sp];
+				if ((active & 1) != 0) scol |= bits[sp]<<2;
 				if ((active & 2) != 0) scol |= bits[sp-1];
 
 				if (scol != 0 && IsVis(sp, sprpri))
