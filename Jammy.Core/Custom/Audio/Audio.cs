@@ -1,4 +1,5 @@
 ﻿using Jammy.Core.Interface.Interfaces;
+using Jammy.Core.Persistence;
 using Jammy.Core.Types;
 using Jammy.Core.Types.Types;
 using Microsoft.Extensions.Logging;
@@ -429,19 +430,25 @@ namespace Jammy.Core.Custom.Audio
 
 		public class AudioChannel : IFilter
 		{
+			//these will get set when the chipregs are reloaded
 			public ushort audper { get; set; }
 			public ushort audvol { get; set; }
 			public ushort audlen { get; set; }
 			public ushort auddat { get; set; }
 			public uint audlc { get; set; }
 
+			[Persist]
 			public ushort working_audper { get; set; }
+			[Persist]
 			public int working_audlen { get;set; }
+			[Persist]
 			public ushort working_auddat { get; set; }
+			[Persist]
 			public uint working_audlc { get; set; }
-
+			[Persist]
 			public AudioState state { get; set; }
 
+			[Persist]
 			public bool dma_pending { get; set; }
 
 			public byte[] audioBytes { get; set; }
@@ -469,6 +476,17 @@ namespace Jammy.Core.Custom.Audio
 				working_audlen = 0;
 				dma_pending = false;
 				state = AudioState._000;
+			}
+
+			public void Save(JArray jobj, string id)
+			{
+				var jo = PersistenceManager.ToJObject(this, id);
+				jobj.Add(jo);
+			}
+
+			public void Load(JObject obj)
+			{
+				PersistenceManager.FromJObject(this, obj);
 			}
 		}
 
@@ -640,10 +658,28 @@ namespace Jammy.Core.Custom.Audio
 
 		public void Save(JArray obj)
 		{
+			var jo = PersistenceManager.ToJObject(this, "audio");
+
+			var chan = new JArray();
+			ch[0].Save(chan, "ch0");
+			ch[1].Save(chan, "ch1");
+			ch[2].Save(chan, "ch2");
+			ch[3].Save(chan, "ch3");
+			jo.Add("channels", chan);
+
+			obj.Add(jo);
 		}
 
 		public void Load(JObject obj)
 		{
+			if (!PersistenceManager.Is(obj, "audio")) return;
+
+			ch[0].Load((JObject)obj["channels"][0]);
+			ch[1].Load((JObject)obj["channels"][1]);
+			ch[2].Load((JObject)obj["channels"][2]);
+			ch[3].Load((JObject)obj["channels"][3]);
+
+			PersistenceManager.FromJObject(this, obj);
 		}
 
 	}
