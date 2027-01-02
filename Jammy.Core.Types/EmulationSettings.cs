@@ -109,6 +109,7 @@ namespace Jammy.Core.Types
 
 		public Feature Disassemblies { get; set; }
 		public Feature Debugger { get; set; }
+		public Feature Interceptors { get; set; }
 		public Feature Prefetch { get; set;}
 		public Feature Akiko { get; set; }
 

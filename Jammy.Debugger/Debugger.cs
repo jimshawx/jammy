@@ -20,7 +20,7 @@ using System.Text;
 
 namespace Jammy.Debugger
 {
-	public class Debugger : IDebugger
+	public sealed class Debugger : IDebugger
 	{
 		private readonly IBreakpointCollection breakpoints;
 		private readonly IKickstartROM kickstart;
@@ -76,7 +76,7 @@ namespace Jammy.Debugger
 			this.objectMapper = objectMapper;
 			this.interceptors = interceptors;
 
-			if (settings.Value.Debugger.IsEnabled())
+			if (settings.Value.Interceptors.IsEnabled())
 				(memory as IMemoryMapper).AddMemoryIntercept(this);
 
 			if (string.IsNullOrEmpty(settings.Value.KickStartDisassembly)) return;
