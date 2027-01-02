@@ -8,6 +8,7 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 /*
@@ -16,7 +17,7 @@ using System.Text;
 
 namespace Jammy.Core.Memory
 {
-	public class MemoryMapper : IMemoryMapper, IDebugMemoryMapper, IStatePersister
+	public sealed class MemoryMapper : IMemoryMapper, IDebugMemoryMapper, IStatePersister
 	{
 		private readonly IMemoryManager memoryManager;
 		private readonly IZorro2 zorro2;
@@ -96,6 +97,7 @@ namespace Jammy.Core.Memory
 			return new List<MemoryRange> {memoryRange};
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public uint Read(uint insaddr, uint address, Size size)
 		{
 			//if (address >> 16 == 0)
@@ -106,6 +108,7 @@ namespace Jammy.Core.Memory
 			return value;
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void Write(uint insaddr, uint address, uint value, Size size)
 		{
 			//if (address >> 16 == 0xb8)
@@ -115,6 +118,7 @@ namespace Jammy.Core.Memory
 			memoryManager.MappedDevice[address].Write(insaddr, address, value, size);
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public uint ImmediateRead(uint insaddr, uint address, Size size)
 		{
 			//if (address >> 16 == 0)
@@ -125,6 +129,7 @@ namespace Jammy.Core.Memory
 			return value;
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void ImmediateWrite(uint insaddr, uint address, uint value, Size size)
 		{
 			//if (address >> 16 == 0xb8)
@@ -134,6 +139,7 @@ namespace Jammy.Core.Memory
 			memoryManager.MappedDevice[address].ImmediateWrite(insaddr, address, value, size);
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public uint Fetch(uint insaddr, uint address, Size size)
 		{
 			//if (address>>16 == 0)

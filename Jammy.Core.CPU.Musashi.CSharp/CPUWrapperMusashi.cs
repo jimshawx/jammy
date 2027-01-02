@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Jammy.Core.CPU.Musashi.CSharp
 {
@@ -224,15 +225,21 @@ namespace m68kcpu
 		//static void m68040_fpu_op0() { throw new NotImplementedException("m68040_fpu_op0()"); }
 		//static void m68040_fpu_op1() { throw new NotImplementedException("m68040_fpu_op1()"); }
 		//static void m68881_mmu_ops() { throw new NotImplementedException("m68881_mmu_ops()"); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		static uint m68k_read_memory_8(uint A) { return memoryMapper.Read(instructionStartPC, A, Size.Byte); }
 		private const int LONGEST_68K_INSTRUCTION = 22;
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		static uint m68k_read_memory_16(uint A) {
 			if (A - instructionStartPC < LONGEST_68K_INSTRUCTION)
 				return memoryMapper.Fetch(instructionStartPC, A, Size.Word);
 			return memoryMapper.Read(instructionStartPC, A, Size.Word); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		static uint m68k_read_memory_32(uint A) { return memoryMapper.Read(instructionStartPC, A, Size.Long); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		static void m68k_write_memory_8(uint A, uint v) { memoryMapper.Write(instructionStartPC, A, v, Size.Byte); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		static void m68k_write_memory_16(uint A, uint v) { memoryMapper.Write(instructionStartPC, A, v, Size.Word); }
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		static void m68k_write_memory_32(uint A, uint v) { memoryMapper.Write(instructionStartPC, A, v, Size.Long); }
 	}
 

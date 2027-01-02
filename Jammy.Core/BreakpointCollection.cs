@@ -12,7 +12,7 @@ using System.Linq;
 
 namespace Jammy.Core
 {
-	public class BreakpointCollection : IBreakpointCollection
+	public sealed class BreakpointCollection : IBreakpointCollection
 	{
 		private readonly ILogger logger;
 		private readonly Dictionary<uint, Breakpoint> breakpoints = new Dictionary<uint, Breakpoint>();
